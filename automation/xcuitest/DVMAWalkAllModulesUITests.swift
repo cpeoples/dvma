@@ -2,8 +2,8 @@
 //  Authorized security-training use only.
 //
 //  iOS-native "walk every module" XCUITest driver for DVMA, parity with
-//  Android's androidTest DvmaWalkAllModulesTest.kt. This is the reference copy;
-//  the wired-in copy built by the RunnerUITests target lives in ios/RunnerUITests/.
+//  Android's androidTest DvmaWalkAllModulesTest.kt. This is the copy built by
+//  the RunnerUITests target; a reference copy lives in automation/xcuitest/.
 //
 //  Widgets are instrumented in lib/core/test_ids.dart via testId/testTapId,
 //  which attach a Semantics(identifier:) that surfaces on iOS as the element's
@@ -62,7 +62,15 @@ final class DVMAWalkAllModulesUITests: XCTestCase {
 
     func testWalkEveryModule() throws {
         let app = DVMAApp.make()
+        // Keep the device awake for the whole walk: AppDelegate reads this and
+        // disables the idle timer (process-scoped, auto-reverts on exit) so the
+        // display cannot sleep / auto-lock mid-walk and stall gesture synthesis.
+        app.launchEnvironment["DVMA_KEEP_AWAKE"] = "1"
         app.launch()
+
+        // Clear first-launch system permission alerts (local network, etc.) that
+        // otherwise sit on top of home and block navigation on a device.
+        DVMASystemAlerts.dismiss()
 
         // Confirm the intentionally-vulnerable home index booted.
         let banner = DVMAQuery.element(in: app, identifier: disclaimerBannerId)
@@ -376,9 +384,15 @@ final class DVMAWalkAllModulesUITests: XCTestCase {
     /// search remain as fallbacks.
     private func openModule(id: String, rowId: String, screenId: String, in app: XCUIApplication) throws {
         // 1) Relaunch with the module id in the launch environment (primary).
-        app.terminate()
+        //    Use a RESILIENT relaunch: a bare app.launch() that fails to bring
+        //    the process back (e.g. the OS jetsams it under memory pressure after
+        //    a long walk, or launchd briefly refuses) records a fatal test
+        //    failure that, even with continueAfterFailure, can tear the whole
+        //    walk down (observed: rc=65 / "lost connection to device" mid-walk).
+        //    resilientRelaunch retries with a settle delay so one bad relaunch
+        //    doesn't abort the remaining modules.
         app.launchEnvironment["DVMA_OPEN_MODULE"] = id
-        app.launch()
+        resilientRelaunch(app)
         let screen = DVMAQuery.element(in: app, identifier: screenId)
         if screen.waitForExistence(timeout: 15) { return }
 
@@ -394,6 +408,35 @@ final class DVMAWalkAllModulesUITests: XCTestCase {
 
         // 3) Search (last resort, e.g. Simulator where text entry lands).
         try openModuleBySearch(id: id, rowId: rowId, in: app)
+    }
+
+    /// Terminate + relaunch the app, tolerating a transient relaunch failure.
+    ///
+    /// A long walk relaunches the app ~160 times; on a real device the OS can
+    /// jetsam the process or launchd can briefly refuse right after a heavy
+    /// module, so a single `app.launch()` occasionally fails. Left bare, that
+    /// failure is fatal to the whole `testWalkEveryModule`. Here we terminate,
+    /// give the OS a moment to reclaim memory, and if the app is not foreground
+    /// shortly after launch, retry once more after a longer settle. Best-effort:
+    /// if it still will not come up, the caller's per-module navigation
+    /// fallbacks (and its do/catch) handle it without killing the walk.
+    private func resilientRelaunch(_ app: XCUIApplication) {
+        for attempt in 0..<relaunchAttempts {
+            app.terminate()
+            // Let the OS reclaim resources before asking for a fresh process;
+            // back off a little more on each retry.
+            usleep(relaunchSettleMicros * useconds_t(attempt + 1))
+            app.launch()
+            // Give the fresh process a brief moment to reach the foreground.
+            var up = false
+            for _ in 0..<15 {
+                if app.state == .runningForeground { up = true; break }
+                usleep(200_000) // 200ms
+            }
+            if up { return }
+            // Not foreground yet; on the last attempt, just return and let the
+            // caller's navigation fallbacks / per-module catch take over.
+        }
     }
 
     // MARK: - Search-based navigation (deterministic, minimal scrolling)
@@ -500,8 +543,7 @@ final class DVMAWalkAllModulesUITests: XCTestCase {
         // Clear any per-module launch env so the relaunch lands on HOME, not back
         // on a module screen (the walk sets DVMA_OPEN_MODULE for navigation).
         app.launchEnvironment["DVMA_OPEN_MODULE"] = ""
-        app.terminate()
-        app.launch()
+        resilientRelaunch(app)
         _ = DVMAQuery.element(in: app, identifier: searchFieldId).waitForExistence(timeout: 20)
     }
 
@@ -596,6 +638,15 @@ final class DVMAWalkAllModulesUITests: XCTestCase {
             } else {
                 el.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             }
+            // Brief settle: a demo action's vulnerable path often crosses the
+            // Dart<->native boundary asynchronously (MethodChannel.invokeMethod
+            // returns a Future; the native handler runs on a background queue and
+            // replies later). Advancing/relaunching immediately can race that
+            // round-trip so an attached observer never sees the native call.
+            // A short wait lets the async sink fire before the next tap. Kept
+            // small (and bounded by the per-module budget) so the full walk still
+            // fits its window.
+            usleep(actionSettleMicros)
             tapped += 1
         }
         return tapped
@@ -668,5 +719,15 @@ final class DVMAWalkAllModulesUITests: XCTestCase {
     // short, so a handful of sweeps finds everything; capping low here prevents a
     // churning tree from spinning the walk (the insecure_backups wedge).
     private let gatherScrolls = 6
+    // Post-tap settle so an async Dart<->native MethodChannel round-trip fires
+    // before the walk advances (otherwise an attached observer can miss it).
+    // 350ms * (actions per module) stays well within the per-module budget.
+    private let actionSettleMicros: useconds_t = 350_000
+    // Resilient relaunch: how many times to try bringing the app back up per
+    // module transition, and the base settle between terminate and launch (so
+    // the OS can reclaim memory before a fresh process is requested). This keeps
+    // one jetsam/launchd hiccup from aborting the whole ~160-module walk.
+    private let relaunchAttempts = 2
+    private let relaunchSettleMicros: useconds_t = 600_000
     private enum WalkError: Error { case notFound(String) }
 }

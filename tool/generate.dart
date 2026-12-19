@@ -182,23 +182,18 @@ void main(List<String> args) {
   _syncReadmeCounts(root, entries.length);
 }
 
-/// Keeps the README's module count in sync with the registry so the count
-/// badge and prose never drift. Updates the module-count shields.io badge and
-/// the "ships N intentionally-vulnerable modules" prose. The drift gate
-/// (`git diff` after generation) then catches a stale README.
+/// Keeps the README's module-count prose in sync with the registry so it never
+/// drifts. The count badge is a live shields.io dynamic/json badge that reads
+/// `count` from the published manifest, so only the prose needs syncing here.
+/// The drift gate (`git diff` after generation) then catches a stale README.
 void _syncReadmeCounts(Directory root, int moduleCount) {
   final readme = File('${root.path}/README.md');
   if (!readme.existsSync()) return;
   final text = readme.readAsStringSync();
-  final updated = text
-      .replaceAll(
-        RegExp(r'badge/Modules-\d+-blue'),
-        'badge/Modules-$moduleCount-blue',
-      )
-      .replaceAll(
-        RegExp(r'ships \*\*\d+ intentionally-vulnerable modules\*\*'),
-        'ships **$moduleCount intentionally-vulnerable modules**',
-      );
+  final updated = text.replaceAll(
+    RegExp(r'ships \*\*\d+ intentionally-vulnerable modules\*\*'),
+    'ships **$moduleCount intentionally-vulnerable modules**',
+  );
   if (updated != text) {
     readme.writeAsStringSync(updated);
     stdout.writeln('Synced README module count to $moduleCount.');

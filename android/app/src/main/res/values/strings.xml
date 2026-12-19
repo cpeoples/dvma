@@ -8,4 +8,9 @@
     <string name="dvma_a11y_description">DVMA training accessibility service (intentionally over-privileged for security research).</string>
     <!-- remoteviews_widget_action_injection: label for DVMA's training widget. -->
     <string name="dvma_widget_label">DVMA Training Widget</string>
+    <!-- exposed_app_intent_excessive_agency: labels for the App Action /
+         App Shortcut (actions.intent.SEND_MESSAGE) surfaced to the Assistant /
+         Gemini agent layer. -->
+    <string name="ai_assist_short_label">Send assistant draft</string>
+    <string name="ai_assist_long_label">Send the assistant\'s draft message</string>
 </resources>

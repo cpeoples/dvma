@@ -9,18 +9,27 @@ inject the DVMA flavor via `--dart-define-from-file`, so they're the correct
 entry point (a bare Xcode build won't wire the flavor).
 
 0. Prereqs (one-time): `flutter doctor` green for iOS (full Xcode + CocoaPods),
-   iPhone Developer Mode ON (Settings ▸ Privacy & Security) and trusted over USB,
-   and your Team ID set once (see [Finding your Team ID](/getting-started/prerequisites/#ios-device-physical)). Then clone and
+   **CMake** (`brew install cmake`, used to build liboqs for the quantum
+   modules), iPhone Developer Mode ON (Settings ▸ Privacy & Security) and
+   trusted over USB, and your Team ID set once (see [Finding your Team ID](/getting-started/prerequisites/#ios-device-physical)). Then clone and
    generate.
 
    ```sh
    cp ios/Flutter/Signing.xcconfig.example ios/Flutter/Signing.xcconfig
    # edit Signing.xcconfig -> DEVELOPMENT_TEAM = <your 10-char Team ID>
-   git clone https://github.com/<your-org>/dvma.git
+   git clone --recursive https://github.com/<your-org>/dvma.git
    cd dvma
    flutter pub get
    dart run tool/generate.dart          # (re)generate registry + router
+   ios/scripts/build_liboqs.sh          # build liboqs.xcframework from the submodule (once)
    ```
+
+   `--recursive` checks out the vendored `liboqs` submodule; if you already
+   cloned without it, run `git submodule update --init --recursive`.
+   `build_liboqs.sh` compiles `ios/third_party/liboqs.xcframework` from that
+   submodule (needs CMake and Xcode) and must run before the first iOS build,
+   since Xcode resolves the framework reference up front. It is idempotent and
+   a no-op once the framework exists (pass `--force` to rebuild).
 
 1. Find your device id.
 

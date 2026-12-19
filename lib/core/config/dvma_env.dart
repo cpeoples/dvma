@@ -38,10 +38,14 @@ typedef NetworkEndpoints = ({
 /// bearer key (empty when the endpoint is keyless). [models] is an optional
 /// comma-separated rotation list; when set, each model is tried in order so a
 /// backend that starts refusing (or rate-limiting) falls through to the next.
+/// [discover] (OpenRouter only) turns on runtime discovery of currently-live
+/// free models from the `/models` API, so the chain self-heals as OpenRouter
+/// rotates its free tier instead of relying on a brittle hardcoded list.
 typedef LlmBackend = ({
   String endpoint,
   String model,
   String models,
+  bool discover,
   String key,
 });
 
@@ -127,24 +131,46 @@ abstract final class DvmaEnv {
       endpoint: String.fromEnvironment('DVMA_LLM_ENDPOINT', defaultValue: ''),
       model: String.fromEnvironment('DVMA_LLM_MODEL', defaultValue: ''),
       models: '',
+      discover: false,
       key: String.fromEnvironment('DVMA_LLM_KEY', defaultValue: ''),
     ),
     openRouter: (
       endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-      // Small free model that reliably exhibits the prompt-injection /
+      // Primary free model that reliably exhibits the prompt-injection /
       // system-prompt-leak behavior the demos need (frontier models refuse).
+      // Empirically verified against OpenRouter's free tier (Nov 2026): this
+      // small reasoning model emits the exfil `send_message(...)` tool call
+      // verbatim. Free model ids rotate constantly, so this is only the first
+      // thing tried: the rotation list and runtime discovery below cover churn.
       model: String.fromEnvironment(
         'DVMA_OPENROUTER_MODEL',
-        defaultValue: 'liquid/lfm-2.5-2.6b:free',
+        defaultValue: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
       ),
-      // Optional rotation list (comma-separated model ids). When set, each is
-      // tried in order for every request, so if the primary starts refusing or
-      // rate-limiting the call falls through to the next. Empty = use [model]
-      // alone. Example free candidates change often; see
-      // https://openrouter.ai/collections/free-models
+      // Seed rotation list (comma-separated ids), tried in order per request so
+      // a model that starts refusing / rate-limiting (429) / 404'ing falls
+      // through to the next. Chosen empirically: the first leaks in `content`;
+      // the rest leak the secret in their `reasoning` trace (the live client
+      // reads `reasoning` when `content` refuses). This is a *seed* only;
+      // [discover] augments it at runtime so the app self-heals as free models
+      // come and go. https://openrouter.ai/collections/free-models
       models: String.fromEnvironment(
         'DVMA_OPENROUTER_MODELS',
-        defaultValue: '',
+        defaultValue:
+            'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free,'
+            'inclusionai/ling-3.2-flash:free,'
+            'baidu/ernie-5.5-flash-preview:free,'
+            'dots-studio/dots-3-note-preview:free,'
+            'google/gemma-4-31b-it:free',
+      ),
+      // Runtime discovery: query OpenRouter's /models API for the currently
+      // live free models and append any not already in the seed list, so the
+      // chain keeps working after OpenRouter rotates its free tier (the old
+      // hardcoded default `liquid/lfm-2.5-2.6b:free` is already gone). A
+      // hardcoded list alone is not efficient; discovery keeps it fresh.
+      // Disable with --dart-define=DVMA_OPENROUTER_DISCOVER=false.
+      discover: bool.fromEnvironment(
+        'DVMA_OPENROUTER_DISCOVER',
+        defaultValue: true,
       ),
       // Empty by default: OpenRouter is only used when a key is supplied at
       // build time or entered at runtime; otherwise we fall through to the

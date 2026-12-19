@@ -89,6 +89,28 @@ android {
         if (dvmaAndroidTest) {
             testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
+
+        // credential_provider_hardware_key_relay build-time defaults for the
+        // adb-direct / CI path (the in-app screen passes these explicitly, so
+        // these only seed CredentialRelayActivity's own DEFAULT_* when launched
+        // without extras). Override without editing code, e.g.:
+        //   flutter build apk \
+        //     -PdvmaCredRpId=your-domain.example -PdvmaCredCaller=com.dvma
+        // webauthn.io is a real public RP whose real assetlinks.json does NOT
+        // list this package, so the origin boundary is verifiable by default.
+        val credRpId = (project.findProperty("dvmaCredRpId") as String?)
+            ?: "webauthn.io"
+        val credCaller = (project.findProperty("dvmaCredCaller") as String?)
+            ?: "com.attacker.credpoc"
+        // userVerification level for the WebAuthn request. Default "required"
+        // is most faithful to the s1m.fr finding (the relayed assertion carries
+        // UV). Relax to "preferred" ONLY for a lock-less lab/CI device so
+        // create+get can still complete; the resulting assertion then has
+        // uv=false, a weaker claim, documented in the module doc.
+        val credUv = (project.findProperty("dvmaCredUv") as String?) ?: "required"
+        buildConfigField("String", "CRED_RP_ID", "\"$credRpId\"")
+        buildConfigField("String", "CRED_CALLER", "\"$credCaller\"")
+        buildConfigField("String", "CRED_UV", "\"$credUv\"")
     }
 
     // Only feed the opt-in Espresso/UiAutomator sources to the compiler when
@@ -162,6 +184,20 @@ kotlin {
             libs.versions.jvmTarget.get(),
         )
     }
+}
+
+// Runtime dependencies for real-platform vulnerability modules.
+// FOR AUTHORIZED SECURITY-TRAINING USE ONLY.
+//   * androidx.credentials backs credential_provider_hardware_key_relay: the
+//     module calls the REAL Jetpack CredentialManager API on-device (the
+//     credential-provider surface whose origin binding is bypassed), rather
+//     than only the framework service handle. Requires compileSdk 34+ (we are
+//     on 36). credentials-play-services-auth supplies the FIDO2/passkey
+//     provider so GetCredentialRequest with a PublicKeyCredential option is a
+//     genuine request, not a stub.
+dependencies {
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
 }
 
 // Espresso/UiAutomator instrumentation deps - only pulled in when the opt-in

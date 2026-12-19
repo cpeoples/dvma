@@ -1,0 +1,188 @@
+# DVMA registry category: quantum
+# Append new modules here, then run: dart run tool/generate.dart
+#
+# Post-quantum cryptography (PQC) readiness. These modules reproduce the
+# real-world gap NowSecure reported across 136,711 apps (Oct 2026): 97% ship
+# NO detectable PQC code, and classical public-key crypto (RSA/ECDH/ECDSA) is
+# quantum-vulnerable to "harvest now, decrypt later" and signature forgery once
+# a cryptographically relevant quantum computer (CRQC) exists. Each module runs
+# the REAL classical primitive on-device (genuine keypairs/handshakes, not
+# simulated) as the vulnerable path, and the REAL NIST PQC primitive (ML-KEM
+# FIPS 203 / ML-DSA FIPS 204, via the liboqs native binding) as the secure
+# comparison path. Nothing here is mocked.
+
+quantum:
+  title: Quantum-Vulnerable Cryptography (PQC Readiness)
+  owasp_mobile: M10
+  description: 'Classical public-key cryptography (RSA / ECDH / ECDSA) with no post-quantum or hybrid alternative, reproducing the real mobile PQC-readiness gap (NowSecure Oct 2026: 97% of 136,711 apps ship no detectable PQC). Covers harvest-now-decrypt-later key establishment, quantum-forgeable signatures, no-PQC-in-the-binary inventory gaps, and silent hybrid->classical downgrade. The vulnerable path runs genuine classical crypto on-device; the secure path runs real NIST ML-KEM (FIPS 203) / ML-DSA (FIPS 204) via the liboqs native binding.'
+  vulnerabilities:
+  - id: quantum_vulnerable_key_exchange
+    title: Quantum-Vulnerable Key Establishment (no ML-KEM / hybrid)
+    difficulty: medium
+    masvs:
+    - MASVS-CRYPTO-1
+    maswe:
+    - MASWE-0007
+    owasp_mobile: M10
+    cwe:
+    - CWE-327
+    - CWE-326
+    display_tags:
+    - CWE-327
+    - CWE-326
+    - MASVS-CRYPTO-1
+    - M10
+    tools:
+    - frida
+    - frida-trace
+    - r2
+    - MobSF
+    tools_android:
+    - jadx
+    tools_ios:
+    - class-dump
+    attack_inputs:
+    - recorded handshake transcript
+    summary: Session keys are established with classical X25519 ECDH only, with no ML-KEM (FIPS 203) or hybrid fallback, so a handshake recorded today is decryptable once a cryptographically relevant quantum computer exists (harvest-now-decrypt-later).
+    manual_test: >-
+      trace the key-exchange path and confirm only classical X25519/ECDH (or
+      RSA) primitives are invoked and that NO ML-KEM/hybrid symbols ship in the
+      binary (the NowSecure "no detectable PQC code" check); capture the
+      handshake transcript as the harvest-now artifact.
+    detail: >-
+      The app establishes a session key with classical X25519 ECDH and no
+      post-quantum KEM. Both peers' keys and the derived shared secret are real
+      and computed on-device. An adversary who records the handshake today
+      ("harvest now") can recover the session key once a CRQC breaks the
+      classical Diffie-Hellman ("decrypt later"), because the entire key
+      agreement rests on a quantum-broken assumption. The vulnerable path shows
+      the real classical shared secret and the recorded transcript that becomes
+      the harvest artifact. The secure path runs a genuine hybrid
+      X25519+ML-KEM-768 (FIPS 203) exchange through the liboqs native binding,
+      combining both secrets so the session stays confidential even if the
+      classical half is later broken.
+    references:
+    - NowSecure - 97% of mobile apps show no post-quantum cryptography|https://www.nowsecure.com/blog/2026/10/20/97-of-mobile-apps-show-no-post-quantum-cryptography-start-your-inventory-now/
+    - NIST FIPS 203 (ML-KEM)|https://csrc.nist.gov/pubs/fips/203/final
+  - id: quantum_vulnerable_signature
+    title: Quantum-Forgeable Signature (RSA/ECDSA, no ML-DSA)
+    difficulty: medium
+    masvs:
+    - MASVS-CRYPTO-1
+    maswe:
+    - MASWE-0007
+    owasp_mobile: M10
+    cwe:
+    - CWE-327
+    display_tags:
+    - CWE-327
+    - MASVS-CRYPTO-1
+    - M10
+    tools:
+    - frida
+    - r2
+    - openssl
+    attack_inputs:
+    - forged update signature (post-CRQC)
+    summary: An update/payload is authenticated with a classical RSA-2048 (or ECDSA) signature only, with no ML-DSA (FIPS 204) alternative, so a cryptographically relevant quantum computer could forge a valid signature and defeat code/update integrity.
+    manual_test: >-
+      confirm the signature path uses only classical RSA/ECDSA and that no
+      ML-DSA/SLH-DSA symbols ship in the binary; verify the secure build
+      additionally produces and checks a real ML-DSA-65 signature.
+    detail: >-
+      An update blob is signed and verified with a real classical RSA-2048
+      signature generated on-device. Classical RSA/ECDSA signatures rest on
+      factoring/discrete-log, which a CRQC breaks, so once such a machine
+      exists an attacker could forge a signature that the app accepts as
+      authentic, defeating update and code-signing integrity (the "trust axis"
+      of the quantum threat, not just confidentiality). The vulnerable path
+      shows the genuine classical sign/verify round-trip. The secure path
+      additionally signs and verifies the same payload with real ML-DSA-65
+      (FIPS 204) through the liboqs native binding, whose security does not
+      collapse under a quantum attack.
+    references:
+    - NIST FIPS 204 (ML-DSA)|https://csrc.nist.gov/pubs/fips/204/final
+    - Executive Order 14412 (quantum-safe signatures by Dec 31 2031)|https://www.govinfo.gov/content/pkg/FR-2026-06-25/html/2026-12909.htm
+  - id: harvest_now_decrypt_later
+    title: Harvest-Now-Decrypt-Later (long-lived secret, classical KEM)
+    difficulty: medium
+    masvs:
+    - MASVS-CRYPTO-1
+    - MASVS-CRYPTO-2
+    maswe:
+    - MASWE-0007
+    owasp_mobile: M10
+    cwe:
+    - CWE-326
+    - CWE-327
+    display_tags:
+    - CWE-326
+    - MASVS-CRYPTO-2
+    - M10
+    tools:
+    - frida
+    - r2
+    - MobSF
+    attack_inputs:
+    - captured ciphertext
+    summary: A long-shelf-life secret (health/financial/identity data) is sealed to the server using classical RSA/ECDH key transport only, so captured ciphertext that must stay confidential for decades is decryptable the moment a CRQC arrives.
+    manual_test: >-
+      capture the sealed ciphertext + the classical wrapped key and confirm the
+      key encapsulation is quantum-vulnerable (RSA/ECDH, no ML-KEM); the
+      captured blob is the harvest-now-decrypt-later artifact.
+    detail: >-
+      The app seals a long-lived secret (modeled on data with a multi-decade
+      confidentiality requirement: health records, financial history,
+      identity) by wrapping the content key with a classical RSA/ECDH key
+      encapsulation and no post-quantum KEM. The content encryption is real
+      AES-GCM (symmetric, quantum-resistant), but the KEY that unlocks it is
+      wrapped with quantum-vulnerable public-key crypto, so an adversary who
+      captures the ciphertext today can decrypt it once a CRQC recovers the
+      wrapped key, the canonical harvest-now-decrypt-later exposure. The
+      vulnerable path emits the real sealed blob (the harvest artifact). The
+      secure path wraps the same content key with real ML-KEM-768 (FIPS 203)
+      via the liboqs native binding, so the captured ciphertext stays
+      confidential beyond Q-Day.
+    references:
+    - NowSecure - PQC mobile readiness gap|https://www.nowsecure.com/blog/2026/10/20/97-of-mobile-apps-show-no-post-quantum-cryptography-start-your-inventory-now/
+  - id: quantum_downgrade_negotiation
+    title: Silent Hybrid->Classical PQC Downgrade
+    difficulty: hard
+    masvs:
+    - MASVS-CRYPTO-1
+    - MASVS-NETWORK-1
+    maswe:
+    - MASWE-0008
+    owasp_mobile: M10
+    cwe:
+    - CWE-326
+    - CWE-757
+    display_tags:
+    - CWE-757
+    - CWE-326
+    - MASVS-CRYPTO-1
+    - M10
+    tools:
+    - frida
+    - frida-trace
+    - mitmproxy
+    attack_inputs:
+    - forged "PQC unsupported" peer response
+    summary: The app offers a hybrid X25519+ML-KEM handshake but silently falls back to classical-only when a peer claims it does not support PQC, so an on-path attacker forces a quantum-vulnerable downgrade the user never sees.
+    manual_test: >-
+      intercept the handshake and strip/deny the PQC offer; confirm the app
+      silently completes a classical-only session (downgrade) instead of
+      failing closed, and that the secure build refuses the downgrade.
+    detail: >-
+      The app advertises a hybrid X25519+ML-KEM-768 key exchange but, to stay
+      "compatible", silently drops to classical-only X25519 when the peer's
+      negotiation response claims no PQC support. An on-path attacker forges
+      that response and strips the post-quantum protection with no user-visible
+      signal, a rollback/downgrade attack (CWE-757) that defeats the PQC
+      migration entirely. Both the hybrid and classical exchanges are real and
+      computed on-device via the liboqs native binding. The vulnerable path
+      completes the downgraded classical session; the secure path treats the
+      hybrid offer as mandatory and fails closed when the post-quantum half is
+      missing, so the downgrade is refused.
+    references:
+    - NIST FIPS 203 (ML-KEM)|https://csrc.nist.gov/pubs/fips/203/final

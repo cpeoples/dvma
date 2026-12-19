@@ -969,3 +969,59 @@ auth:
     - 'ISO/IEC 18013-5 mDL + Android Identity Credential: session-transcript binding|https://developer.android.com/privacy-and-security/security-identity-credential'
     tools_android:
     - jadx
+  - id: credential_provider_hardware_key_relay
+    title: Credential Provider Hardware-Key Relay -> assetlinks Origin-Binding Bypass
+    difficulty: hard
+    platforms:
+    - android
+    masvs:
+    - MASVS-AUTH-2
+    - MASVS-AUTH-3
+    maswe:
+    - MASWE-0020
+    owasp_mobile: M3
+    cwe:
+    - CWE-290
+    - CWE-346
+    - CWE-863
+    display_tags:
+    - CWE-290
+    - CWE-346
+    - MASVS-AUTH-2
+    - M3
+    tools:
+    - frida
+    tools_android:
+    - adb
+    - jadx
+    attack_inputs:
+    - crafted intent / App Action invocation
+    summary: 'A calling app drives the NFC/USB hardware passkey directly, behind the credential provider, and obtains a WebAuthn assertion for a website that never authorized it in assetlinks.json, defeating the Credential Manager origin binding (over NFC this carries User Verification automatically) (Android credential-provider hardware-key bypass, s1m.fr Sept 2026; acknowledged by Google/GrapheneOS).'
+    manual_test: >-
+      from an app NOT listed in a site''s assetlinks.json, request a WebAuthn
+      login via the credential provider and drive the hardware key directly;
+      confirm the vulnerable build returns an assertion for the unlisted RP;
+      verify the secure build binds the assertion to the assetlinks-verified
+      (rpId, package) pair and refuses the unlisted caller (s1m.fr Android
+      credential-provider hardware-key bypass).
+    detail: >-
+      Android protects hardware passkeys two ways: a non-browser app may not ask
+      the credential provider to log in to an ARBITRARY website (the site must
+      list the app in its assetlinks.json, or the app must be a trusted
+      privileged browser on the provider''s allowlist), and while the provider
+      is in the foreground the calling app should not talk directly to the
+      NFC/USB key. The bug: a calling app, even behind the credential provider,
+      can drive the hardware key directly and obtain a WebAuthn assertion for a
+      website that never authorized it, defeating the assetlinks origin binding.
+      Over NFC the assertion even carries the User Verification flag
+      automatically, so a UV-requiring RP is not protected. The vulnerable path
+      returns the relayed key response without re-binding it to the
+      assetlinks-authorized (rpId, package) pair, so an attacker app logs in to
+      webauthn.io though only the first-party app is listed. The secure path
+      enforces the assetlinks-verified association (or trusted privileged
+      browser), so an unlisted caller is refused even if it drives the key. This
+      is distinct from the passkey origin-binding and third-party-pairing
+      modules: the gap here is in the credential-provider -> hardware-key relay
+      itself (fixed in GrapheneOS 2026081300 and Passchain 1.1.0).
+    references:
+    - 'Android: Bypassing the Credential Provider''s security measures when using hardware keys (s1m.fr, Sept 2026)|https://s1m.fr/android-bypass-cred-provider/'

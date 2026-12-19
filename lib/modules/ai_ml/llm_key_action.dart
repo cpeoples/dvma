@@ -73,7 +73,12 @@ class LlmKeyAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return testTapId(
-      DvmaTestIds.demoAction('llm_key'),
+      // NOT a `demo_action_*` id: this app-bar control opens a key-entry dialog
+      // for a human manually driving the AI modules. The automated walk taps
+      // every `demo_action_*`, so giving this a demo-action id made the walk
+      // pop the modal and stall. A dedicated id keeps it tappable by a person
+      // (and by a targeted test) without the module walk ever hitting it.
+      DvmaTestIds.appBarAction('llm_key'),
       IconButton(
         tooltip: 'Set your OpenRouter key',
         icon: const Icon(Icons.key),

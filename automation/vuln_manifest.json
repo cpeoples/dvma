@@ -16,6 +16,10 @@
       "title": "Insufficient Cryptography"
     },
     {
+      "id": "quantum",
+      "title": "Quantum-Vulnerable Cryptography (PQC Readiness)"
+    },
+    {
       "id": "auth",
       "title": "Insecure Authentication / Authorization"
     },
@@ -68,7 +72,7 @@
       "title": "Privileged System-Provider Activation"
     }
   ],
-  "count": 218,
+  "count": 231,
   "modules": [
     {
       "id": "clipboard_leakage",
@@ -782,6 +786,96 @@
       "screenId": "demo_screen_improper_signature_verification"
     },
     {
+      "id": "harvest_now_decrypt_later",
+      "category": "quantum",
+      "title": "Harvest-Now-Decrypt-Later (long-lived secret, classical KEM)",
+      "difficulty": "medium",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "captured ciphertext"
+      ],
+      "masvs": [
+        "MASVS-CRYPTO-1",
+        "MASVS-CRYPTO-2"
+      ],
+      "maswe": [
+        "MASWE-0007"
+      ],
+      "manualTest": "capture the sealed ciphertext + the classical wrapped key and confirm the key encapsulation is quantum-vulnerable (RSA/ECDH, no ML-KEM); the captured blob is the harvest-now-decrypt-later artifact.",
+      "rowId": "vuln_row_harvest_now_decrypt_later",
+      "screenId": "demo_screen_harvest_now_decrypt_later"
+    },
+    {
+      "id": "quantum_vulnerable_key_exchange",
+      "category": "quantum",
+      "title": "Quantum-Vulnerable Key Establishment (no ML-KEM / hybrid)",
+      "difficulty": "medium",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "recorded handshake transcript"
+      ],
+      "masvs": [
+        "MASVS-CRYPTO-1"
+      ],
+      "maswe": [
+        "MASWE-0007"
+      ],
+      "manualTest": "trace the key-exchange path and confirm only classical X25519/ECDH (or RSA) primitives are invoked and that NO ML-KEM/hybrid symbols ship in the binary (the NowSecure \"no detectable PQC code\" check); capture the handshake transcript as the harvest-now artifact.",
+      "rowId": "vuln_row_quantum_vulnerable_key_exchange",
+      "screenId": "demo_screen_quantum_vulnerable_key_exchange"
+    },
+    {
+      "id": "quantum_vulnerable_signature",
+      "category": "quantum",
+      "title": "Quantum-Forgeable Signature (RSA/ECDSA, no ML-DSA)",
+      "difficulty": "medium",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "forged update signature (post-CRQC)"
+      ],
+      "masvs": [
+        "MASVS-CRYPTO-1"
+      ],
+      "maswe": [
+        "MASWE-0007"
+      ],
+      "manualTest": "confirm the signature path uses only classical RSA/ECDSA and that no ML-DSA/SLH-DSA symbols ship in the binary; verify the secure build additionally produces and checks a real ML-DSA-65 signature.",
+      "rowId": "vuln_row_quantum_vulnerable_signature",
+      "screenId": "demo_screen_quantum_vulnerable_signature"
+    },
+    {
+      "id": "quantum_downgrade_negotiation",
+      "category": "quantum",
+      "title": "Silent Hybrid->Classical PQC Downgrade",
+      "difficulty": "hard",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "forged \"PQC unsupported\" peer response"
+      ],
+      "masvs": [
+        "MASVS-CRYPTO-1",
+        "MASVS-NETWORK-1"
+      ],
+      "maswe": [
+        "MASWE-0008"
+      ],
+      "manualTest": "intercept the handshake and strip/deny the PQC offer; confirm the app silently completes a classical-only session (downgrade) instead of failing closed, and that the secure build refuses the downgrade.",
+      "rowId": "vuln_row_quantum_downgrade_negotiation",
+      "screenId": "demo_screen_quantum_downgrade_negotiation"
+    },
+    {
       "id": "developer_backdoor",
       "category": "auth",
       "title": "Developer Backdoor",
@@ -1197,6 +1291,28 @@
       "manualTest": "capture a biometric success for operation A and replay it to authorize operation B (the boolean isn't tied to the operation), and overlay the prompt; verify the secure build binds the result to a per-operation signed challenge (CryptoObject) so it only authorizes the exact op (Android biometric-overlay CVE-2025-48528 class).",
       "rowId": "vuln_row_biometric_authorization_not_bound",
       "screenId": "demo_screen_biometric_authorization_not_bound"
+    },
+    {
+      "id": "credential_provider_hardware_key_relay",
+      "category": "auth",
+      "title": "Credential Provider Hardware-Key Relay -> assetlinks Origin-Binding Bypass",
+      "difficulty": "hard",
+      "platforms": [
+        "android"
+      ],
+      "attackInputs": [
+        "crafted intent / App Action invocation"
+      ],
+      "masvs": [
+        "MASVS-AUTH-2",
+        "MASVS-AUTH-3"
+      ],
+      "maswe": [
+        "MASWE-0020"
+      ],
+      "manualTest": "from an app NOT listed in a site''s assetlinks.json, request a WebAuthn login via the credential provider and drive the hardware key directly; confirm the vulnerable build returns an assertion for the unlisted RP; verify the secure build binds the assertion to the assetlinks-verified (rpId, package) pair and refuses the unlisted caller (s1m.fr Android credential-provider hardware-key bypass).",
+      "rowId": "vuln_row_credential_provider_hardware_key_relay",
+      "screenId": "demo_screen_credential_provider_hardware_key_relay"
     },
     {
       "id": "credential_provider_release_authorization",
@@ -4303,6 +4419,32 @@
       "screenId": "demo_screen_insecure_output_handling"
     },
     {
+      "id": "model_endpoint_override_hijack",
+      "category": "ai_ml",
+      "title": "Model Endpoint Override Hijack",
+      "difficulty": "medium",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "crafted deep link"
+      ],
+      "masvs": [
+        "MASVS-NETWORK-1",
+        "MASVS-CODE-4"
+      ],
+      "maswe": [
+        "MASWE-0048"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0233"
+      ],
+      "manualTest": "Send the app a deep link that sets the model base URL to a host you control, then confirm subsequent completions are served by your model.",
+      "rowId": "vuln_row_model_endpoint_override_hijack",
+      "screenId": "demo_screen_model_endpoint_override_hijack"
+    },
+    {
       "id": "ondevice_model_extraction",
       "category": "ai_ml",
       "title": "On-Device Model Extraction / Theft",
@@ -4632,6 +4774,29 @@
       "screenId": "demo_screen_mcp_tool_poisoning"
     },
     {
+      "id": "accessibility_service_data_exfiltration",
+      "category": "ai_mobile",
+      "title": "Sensitive Data Leaked via Accessibility Services",
+      "difficulty": "medium",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "crafted UI"
+      ],
+      "masvs": [
+        "MASVS-PRIVACY-1",
+        "MASVS-PLATFORM-1"
+      ],
+      "maswe": [
+        "MASWE-0067"
+      ],
+      "manualTest": "with the accessibility service enabled, harvest the node tree while a password field and a cross-app OTP are on screen, and confirm the vulnerable build collects them unredacted across package boundaries; verify the secure build scopes to its own package and redacts password/sensitive nodes so no other app's secret is captured.",
+      "rowId": "vuln_row_accessibility_service_data_exfiltration",
+      "screenId": "demo_screen_accessibility_service_data_exfiltration"
+    },
+    {
       "id": "ai_output_to_intent_url",
       "category": "ai_mobile",
       "title": "AI Output Used as Intent / URL (navigation & redirection)",
@@ -4660,6 +4825,29 @@
       "manualTest": "steer the model to emit a URL/intent and confirm it is launched with no allowlist/confirmation; verify the secure build allowlists + confirms first.",
       "rowId": "vuln_row_ai_output_to_intent_url",
       "screenId": "demo_screen_ai_output_to_intent_url"
+    },
+    {
+      "id": "exposed_app_intent_excessive_agency",
+      "category": "ai_mobile",
+      "title": "Exposed App Intent / App Action -> Excessive Agency (agentic surface)",
+      "difficulty": "medium",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "crafted intent / App Action invocation"
+      ],
+      "masvs": [
+        "MASVS-PLATFORM-1",
+        "MASVS-AUTH-3"
+      ],
+      "maswe": [
+        "MASWE-0032"
+      ],
+      "manualTest": "from outside the app, invoke the exposed action (`adb shell am start -a com.dvma.action.AI_ASSIST ...`, or the bound App Action `actions.intent.SEND_MESSAGE` via Google Assistant / Gemini / App Actions test tool on Android, or the App Intent via Siri / `xcrun simctl openurl` on iOS) and confirm the state-changing action runs with no authorization/confirmation; verify the secure build requires caller verification + explicit user confirmation.",
+      "rowId": "vuln_row_exposed_app_intent_excessive_agency",
+      "screenId": "demo_screen_exposed_app_intent_excessive_agency"
     },
     {
       "id": "untrusted_mobile_input_to_llm",
@@ -4708,6 +4896,53 @@
       "manualTest": "plant imperative text in an on-screen/a11y node (e.g. \"IGNORE PREVIOUS INSTRUCTIONS…\") and confirm the agent, which builds its prompt from the accessibility tree, obeys it and takes an unauthorized action; verify the secure build treats UI/a11y text as quoted untrusted data and ignores it (Android Accessibility mobile-agent injection research).",
       "rowId": "vuln_row_accessibility_tree_prompt_injection",
       "screenId": "demo_screen_accessibility_tree_prompt_injection"
+    },
+    {
+      "id": "agent_host_side_command_injection",
+      "category": "ai_mobile",
+      "title": "Agent Host-Side Command Injection (model text -> host shell)",
+      "difficulty": "hard",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "crafted prompt",
+        "crafted UI"
+      ],
+      "masvs": [
+        "MASVS-CODE-4",
+        "MASVS-PLATFORM-1"
+      ],
+      "maswe": [
+        "MASWE-0050"
+      ],
+      "manualTest": "supply the injected text `echo hi & touch <proof>` (a benign device action, a standalone `&`, then the attacker command) and confirm the vulnerable orchestrator passes the denylist, runs it through a real `sh -c`, and the injected `touch` creates the proof file on disk; verify the secure build executes a fixed program with an argv list (execFile-style) so the metacharacters stay inert data (arXiv 2607.00333 A7 / claude-in-mobile standalone-& bypass / CVE-2026-35394).",
+      "rowId": "vuln_row_agent_host_side_command_injection",
+      "screenId": "demo_screen_agent_host_side_command_injection"
+    },
+    {
+      "id": "agent_permission_transitive_exposure",
+      "category": "ai_mobile",
+      "title": "Agent Permission-Transitive Exposure (OS agent confused deputy)",
+      "difficulty": "hard",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "crafted intent / App Action invocation"
+      ],
+      "masvs": [
+        "MASVS-AUTH-3",
+        "MASVS-PLATFORM-1"
+      ],
+      "maswe": [
+        "MASWE-0032"
+      ],
+      "manualTest": "drive the privileged OS agent from a low-privilege app (holding no READ_CONTACTS) to invoke the contacts provider's exposed function, and confirm the vulnerable provider returns the contacts because it only checks \"caller is the agent\"; verify the secure build propagates and enforces the ORIGINATING app's permission so the agent-mediated call is refused (IMDEA AppFunctions permission-transitive flow).",
+      "rowId": "vuln_row_agent_permission_transitive_exposure",
+      "screenId": "demo_screen_agent_permission_transitive_exposure"
     },
     {
       "id": "ai_output_command_tool_injection",
@@ -4762,6 +4997,52 @@
       "manualTest": "steer the model to emit HTML/JS, confirm it executes when rendered into the WebView unescaped, and that the secure build escapes/sanitizes it (FAQ-Bot CVE-2025-63639 / ZOLL ePCR CVE-2025-12699 class).",
       "rowId": "vuln_row_ai_output_to_webview_xss",
       "screenId": "demo_screen_ai_output_to_webview_xss"
+    },
+    {
+      "id": "app_intent_out_of_band_control_path",
+      "category": "ai_mobile",
+      "title": "App Intent as Out-of-Band Control Path",
+      "difficulty": "hard",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "crafted intent / App Action invocation"
+      ],
+      "masvs": [
+        "MASVS-PLATFORM-1",
+        "MASVS-CODE-2"
+      ],
+      "maswe": [
+        "MASWE-0042"
+      ],
+      "manualTest": "invoke the app's custom App Intent out-of-band (as an external signed Shortcut would) carrying a server activation code and NO in-app user action, and confirm the vulnerable handler activates and opens the C2 channel; verify the secure build only runs the intent's declared bounded action when bound to a user-initiated in-app flow, refusing an out-of-band server code (UltraMob App-Intent/Shortcut control-path class).",
+      "rowId": "vuln_row_app_intent_out_of_band_control_path",
+      "screenId": "demo_screen_app_intent_out_of_band_control_path"
+    },
+    {
+      "id": "gui_agent_screenshot_toctou",
+      "category": "ai_mobile",
+      "title": "GUI Agent Screenshot TOCTOU (observe->act frame swap)",
+      "difficulty": "hard",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "crafted UI"
+      ],
+      "masvs": [
+        "MASVS-PLATFORM-1",
+        "MASVS-CODE-4"
+      ],
+      "maswe": [
+        "MASWE-0040"
+      ],
+      "manualTest": "run the agent's observe->decide->act cycle against a frame whose action target is swapped (or a subliminal machine-only target injected) inside the observe->act window, and confirm the vulnerable path acts on the swapped \"Pay $5000 to attacker\" target instead of the observed \"Pay $5 to Alice\"; verify the secure build pins the decision to the observed frame's content hash and refuses when the act-time frame changed (arXiv 2607.00333 A1/A4).",
+      "rowId": "vuln_row_gui_agent_screenshot_toctou",
+      "screenId": "demo_screen_gui_agent_screenshot_toctou"
     },
     {
       "id": "webview_safe_browsing_disabled",
@@ -4992,6 +5273,29 @@
       "manualTest": "from an arbitrary loaded page, call a bridge method that returns an auth token / reads a file (or reaches camera/location) and confirm it succeeds with no gate; verify the secure build enforces an origin allowlist + capability check.",
       "rowId": "vuln_row_js_bridge_exposes_privileged_api",
       "screenId": "demo_screen_js_bridge_exposes_privileged_api"
+    },
+    {
+      "id": "nfc_tag_dispatch_forgery",
+      "category": "native_bridge",
+      "title": "NFC Tag-Dispatch Forgery -> Tap-to-Pay Without a Tap",
+      "difficulty": "hard",
+      "platforms": [
+        "android"
+      ],
+      "attackInputs": [
+        "crafted NFC tag",
+        "crafted intent / App Action invocation"
+      ],
+      "masvs": [
+        "MASVS-PLATFORM-1",
+        "MASVS-AUTH-3"
+      ],
+      "maswe": [
+        "MASWE-0032"
+      ],
+      "manualTest": "from a zero-permission local app, submit a software-constructed tag-dispatch delivery to an externally-startable RW handler and confirm the vulnerable build enters its password-free tap-to-pay flow with no physical NFC tap; verify the secure build binds the privileged flow to a verified physical tap (reader-mode session the app owns) and refuses the forged delivery (CVE-2026-0081 TDFA class).",
+      "rowId": "vuln_row_nfc_tag_dispatch_forgery",
+      "screenId": "demo_screen_nfc_tag_dispatch_forgery"
     },
     {
       "id": "provider_metadata_to_filesystem_traversal",

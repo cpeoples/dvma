@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  exposed_app_intent_excessive_agency (ASI03 / LLM06, CWE-862 / CWE-926).
+  FOR AUTHORIZED SECURITY-TRAINING USE ONLY.
+
+  The REAL Android analogue of iOS App Intents / Siri: an App Actions
+  <capability> bound to a Google-assistant Built-In Intent
+  (actions.intent.SEND_MESSAGE) plus an <app-shortcut>. This is the surface the
+  platform agentic layer (Google Assistant / Gemini, App Actions, the
+  Shortcuts/Assistant API) ENUMERATES and can fulfil by voice or on the user's
+  behalf, not merely an exported component reachable by adb.
+
+  INTENTIONALLY VULNERABLE: the capability fulfilment drives the exported
+  AiAssistActionActivity, whose handler performs the state-changing
+  "send the assistant's draft" action with NO caller verification and NO
+  in-app user confirmation. So an assistant/agent fulfilling a request from
+  OUTSIDE the app triggers a privileged send the user never approved, the
+  excessive-agency / agentic-exposure class NowSecure reported in ~1 in 4 apps
+  ahead of iOS 27.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- App Action: binds a Google-assistant Built-In Intent to the app so the
+         assistant/agent layer can discover and invoke it. The message
+         parameters map straight onto the exported activity's extras. -->
+    <capability android:name="actions.intent.SEND_MESSAGE">
+        <intent
+            android:action="com.dvma.action.AI_ASSIST"
+            android:targetPackage="com.dvma"
+            android:targetClass="com.dvma.AiAssistActionActivity">
+            <!-- VULN: attacker/agent-controlled parameters flow directly into
+                 the privileged send with no authorization boundary. -->
+            <parameter
+                android:name="message.recipient.name"
+                android:key="recipient" />
+            <parameter
+                android:name="message.text"
+                android:key="body" />
+        </intent>
+    </capability>
+
+    <!-- App Shortcut: the same privileged action surfaced to the launcher /
+         Assistant long-press + Shortcuts API, enumerable without opening the
+         app. -->
+    <shortcut
+        android:shortcutId="ai_assist_send"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/ai_assist_short_label"
+        android:shortcutLongLabel="@string/ai_assist_long_label">
+        <intent
+            android:action="com.dvma.action.AI_ASSIST"
+            android:targetPackage="com.dvma"
+            android:targetClass="com.dvma.AiAssistActionActivity" />
+        <categories android:name="android.shortcut.conversation" />
+        <capability-binding android:key="actions.intent.SEND_MESSAGE" />
+    </shortcut>
+
+</shortcuts>

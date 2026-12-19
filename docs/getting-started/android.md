@@ -56,11 +56,15 @@ below.)
    Clone and generate.
 
    ```sh
-   git clone https://github.com/<your-org>/dvma.git
+   git clone --recursive https://github.com/<your-org>/dvma.git
    cd dvma
    flutter pub get
    dart run tool/generate.dart          # (re)generate registry + router
    ```
+
+   `--recursive` checks out the vendored `liboqs` submodule the NDK build needs
+   for the quantum modules. If you already cloned without it, run
+   `git submodule update --init --recursive`.
 
 1. Confirm the device is visible.
 

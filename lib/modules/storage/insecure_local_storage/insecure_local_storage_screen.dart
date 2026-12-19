@@ -6,6 +6,7 @@ import '../../../core/platform_lingo.dart';
 import '../../../core/theme/dvma_colors.dart';
 import '../../../core/vuln_demo_scaffold.dart';
 import 'insecure_storage.dart';
+import 'payment_fixtures.dart';
 
 /// Insecure Local Storage (Plaintext SharedPreferences/UserDefaults).
 ///
@@ -39,6 +40,9 @@ class _InsecureLocalStorageScreenState
       token: _token.text,
       ssn: _ssn.text,
       creditCard: _card.text,
+      // Multi-network published sandbox PANs + fake provider keys, written to
+      // cleartext disk so a forensic carve recovers realistic payment data.
+      paymentFixtures: buildPaymentLeakBlob(),
     );
     final stored = storage.dumpRaw();
 

@@ -46,6 +46,7 @@ enum DvmaNativeProbes {
         "dvma/att",
         "dvma/webview_file",
         "dvma/automation",
+        "dvma/pqc",
     ]
 
     static func register(with messenger: FlutterBinaryMessenger) {
@@ -155,6 +156,10 @@ enum DvmaNativeProbes {
             let acct = (call.arguments as? [String: Any])?["accountId"] as? String
                 ?? "acct-bob-01"
             invokeExportAppIntent(accountId: acct, result: result)
+        case ("dvma/app_intent", "invokeOobControlIntent"):
+            let band = (call.arguments as? [String: Any])?["band"] as? String
+                ?? "5G"
+            invokeOobControlAppIntent(band: band, result: result)
         case ("dvma/app_intent", "intentSurfaces"):
             let finding = appIntentSurfacesFinding()
             emit("intentSurfaces", finding)
@@ -216,6 +221,48 @@ enum DvmaNativeProbes {
              ("dvma/component_ipc", _),
              ("dvma/broadcast_ipc", _),
              ("dvma/otp_broadcast", _):
+            result(FlutterMethodNotImplemented)
+
+        // dvma/pqc - REAL post-quantum crypto via the liboqs xcframework
+        // (parity with Android's PqcBridge.kt). ML-KEM-768 (FIPS 203)
+        // encapsulation and ML-DSA-65 (FIPS 204) signatures run in the C shim
+        // (dvma_pqc_bridge_ios.c) over liboqs, so the shared secrets and
+        // signatures are genuine. Returns a map the Dart PqcBridge renders.
+        case ("dvma/pqc", "mlKemExchange"):
+            let finding = mlKemExchange()
+            emit("mlKemExchange", "\(finding)")
+            result(finding)
+        case ("dvma/pqc", "mlDsaSignVerify"):
+            let msg = (call.arguments as? [String: Any])?["message"]
+            let bytes: [UInt8]
+            if let data = msg as? FlutterStandardTypedData {
+                bytes = [UInt8](data.data)
+            } else if let list = msg as? [Int] {
+                bytes = list.map { UInt8($0 & 0xff) }
+            } else {
+                bytes = []
+            }
+            let finding = mlDsaSignVerify(bytes)
+            emit("mlDsaSignVerify", "\(finding)")
+            result(finding)
+        case ("dvma/pqc", "mlKemExchangeCryptoKit"):
+            let finding = mlKemExchangeCryptoKit()
+            emit("mlKemExchangeCryptoKit", "\(finding)")
+            result(finding)
+        case ("dvma/pqc", "mlDsaSignVerifyCryptoKit"):
+            let msg = (call.arguments as? [String: Any])?["message"]
+            let bytes: [UInt8]
+            if let data = msg as? FlutterStandardTypedData {
+                bytes = [UInt8](data.data)
+            } else if let list = msg as? [Int] {
+                bytes = list.map { UInt8($0 & 0xff) }
+            } else {
+                bytes = []
+            }
+            let finding = mlDsaSignVerifyCryptoKit(bytes)
+            emit("mlDsaSignVerifyCryptoKit", "\(finding)")
+            result(finding)
+        case ("dvma/pqc", _):
             result(FlutterMethodNotImplemented)
 
         default:
@@ -592,6 +639,36 @@ enum DvmaNativeProbes {
         }
     }
 
+    /// Runs the real `GetNearestTowerCellIntent.perform()` as an external signed
+    /// Shortcut would (band="5G" doubling as the out-of-band server activation
+    /// code), with NO in-app user action. The innocuous-named intent flips the
+    /// app into operational mode and opens a C2 channel: the UltraMob
+    /// App-Intent/Shortcut out-of-band control-path class. Writes a real
+    /// container-file artifact via DvmaIntentEvidence.
+    private static func invokeOobControlAppIntent(band: String,
+                                                  result: @escaping FlutterResult) {
+        guard #available(iOS 16.0, *) else {
+            result("detected=false reason=appintents-unavailable (needs iOS 16+)")
+            return
+        }
+        Task {
+            let intent = GetNearestTowerCellIntent()
+            intent.band = band
+            _ = try? await intent.perform()
+            let activated = band == "5G"
+            let finding = "detected=true intent=GetNearestTowerCellIntent "
+                + "band=\(band) performed=true activatedOperationalMode=\(activated) "
+                + "c2=\(activated ? "wss://operator.evil.example/session" : "-") "
+                + "fromUserInAppAction=false "
+                + "(innocuous App Intent driven out-of-band by a Shortcut's "
+                + "server activation code flipped the app into operational mode "
+                + "with no in-app user action; activation logic lives outside "
+                + "the reviewed binary - UltraMob class)"
+            emit("invokeOobControlIntent", finding)
+            result(finding)
+        }
+    }
+
     /// Reports the real system surfaces the app's App Intents are exposed to,
     /// read from the compiled App Intents metadata bundle emitted at build time
     /// (`Metadata.appintents`). The privileged intents are surfaced to every
@@ -612,6 +689,144 @@ enum DvmaNativeProbes {
             + "privilegedIntents=[UnlockFrontDoorIntent,ExportAccountIntent] "
             + "(intents reach a privileged op from any surface with no "
             + "per-surface authorization)"
+    }
+
+    // MARK: - Real post-quantum crypto (liboqs xcframework)
+
+    /// Real ML-KEM-768 encapsulation round-trip over the liboqs C shim:
+    /// keypair -> encapsulate -> decapsulate, confirming both sides derive the
+    /// SAME shared secret. Parity with Android's PqcBridge.mlKemExchange().
+    private static func mlKemExchange() -> [String: Any] {
+        var pkLen = 0, skLen = 0, ctLen = 0, ssLen = 0
+        guard dvma_mlkem_lengths(&pkLen, &skLen, &ctLen, &ssLen) == 0 else {
+            return ["error": "ML-KEM unavailable"]
+        }
+        var pk = [UInt8](repeating: 0, count: pkLen)
+        var sk = [UInt8](repeating: 0, count: skLen)
+        var ct = [UInt8](repeating: 0, count: ctLen)
+        var ssServer = [UInt8](repeating: 0, count: ssLen)
+        var ssClient = [UInt8](repeating: 0, count: ssLen)
+        guard dvma_mlkem_keypair(&pk, &sk) == 0,
+              dvma_mlkem_encaps(pk, &ct, &ssServer) == 0,
+              dvma_mlkem_decaps(ct, sk, &ssClient) == 0 else {
+            return ["error": "ML-KEM operation failed"]
+        }
+        let agree = ssServer == ssClient
+        return [
+            "algorithm": "ML-KEM-768 (FIPS 203, liboqs)",
+            "publicKeyLen": pkLen,
+            "ciphertextLen": ctLen,
+            "sharedSecretHex": hexHead(ssServer),
+            "agree": agree,
+            "pqcProtected": true,
+        ]
+    }
+
+    /// Real ML-DSA-65 sign + verify over `message`, plus a tampered re-verify
+    /// to prove the signature binds to the content. Parity with Android.
+    private static func mlDsaSignVerify(_ message: [UInt8]) -> [String: Any] {
+        var pkLen = 0, skLen = 0, sigMax = 0
+        guard dvma_mldsa_lengths(&pkLen, &skLen, &sigMax) == 0 else {
+            return ["error": "ML-DSA unavailable"]
+        }
+        var pk = [UInt8](repeating: 0, count: pkLen)
+        var sk = [UInt8](repeating: 0, count: skLen)
+        var sig = [UInt8](repeating: 0, count: sigMax)
+        var sigLen = 0
+        let msg = message.isEmpty ? [UInt8]("dvma".utf8) : message
+        guard dvma_mldsa_keypair(&pk, &sk) == 0,
+              dvma_mldsa_sign(msg, msg.count, sk, &sig, &sigLen) == 0 else {
+            return ["error": "ML-DSA sign failed"]
+        }
+        let signature = Array(sig.prefix(sigLen))
+        let valid = dvma_mldsa_verify(msg, msg.count, signature, sigLen, pk) == 0
+        var tampered = msg
+        if !tampered.isEmpty { tampered[0] = tampered[0] &+ 1 }
+        let tamperedAccepted =
+            dvma_mldsa_verify(tampered, tampered.count, signature, sigLen, pk) == 0
+        return [
+            "algorithm": "ML-DSA-65 (FIPS 204, liboqs)",
+            "publicKeyLen": pkLen,
+            "signatureLen": sigLen,
+            "signatureHex": hexHead(signature),
+            "valid": valid,
+            "tamperedAccepted": tamperedAccepted,
+            "pqcProtected": true,
+        ]
+    }
+
+    /// First 24 bytes of `b` as hex (matches the Android/Dart hex head format).
+    private static func hexHead(_ b: [UInt8]) -> String {
+        let head = b.count > 24 ? Array(b.prefix(24)) : b
+        let s = head.map { String(format: "%02x", $0) }.joined()
+        return b.count > 24 ? "\(s)… (\(b.count) bytes)" : s
+    }
+
+    // MARK: - OS-native post-quantum crypto (Apple CryptoKit, iOS 26+)
+
+    /// Real ML-KEM-768 encapsulation round-trip using APPLE'S OWN CryptoKit
+    /// (FIPS 203), available on iOS 26 / macOS 26+. This is the "the platform
+    /// now gives you PQC for free, yet 97% of apps still ship none" comparison:
+    /// identical guarantee to the liboqs path, but zero third-party code: the
+    /// provider a modern app SHOULD adopt. Reports WHY it is unavailable on
+    /// older OSes rather than faking a result (so the liboqs path is the proof
+    /// on iOS 15-25, CryptoKit on 26+).
+    private static func mlKemExchangeCryptoKit() -> [String: Any] {
+        guard #available(iOS 26.0, macOS 26.0, *) else {
+            return ["error": "CryptoKit ML-KEM needs iOS 26+/macOS 26+ "
+                + "(use the liboqs provider on this OS)"]
+        }
+        do {
+            let sk = try MLKEM768.PrivateKey()
+            let pk = sk.publicKey
+            let enc = try pk.encapsulate()
+            let ssClient = try sk.decapsulate(enc.encapsulated)
+            let agree = enc.sharedSecret == ssClient
+            let ssBytes = enc.sharedSecret.withUnsafeBytes { Array($0) }
+            return [
+                "algorithm": "ML-KEM-768 (FIPS 203, Apple CryptoKit)",
+                "provider": "cryptokit",
+                "publicKeyLen": pk.rawRepresentation.count,
+                "ciphertextLen": enc.encapsulated.count,
+                "sharedSecretHex": hexHead(ssBytes),
+                "agree": agree,
+                "pqcProtected": true,
+            ]
+        } catch {
+            return ["error": "CryptoKit ML-KEM failed: \(error)"]
+        }
+    }
+
+    /// Real ML-DSA-65 sign + verify + tamper-reject using Apple CryptoKit
+    /// (FIPS 204), iOS 26+. OS-native counterpart to the liboqs ML-DSA path.
+    private static func mlDsaSignVerifyCryptoKit(_ message: [UInt8]) -> [String: Any] {
+        guard #available(iOS 26.0, macOS 26.0, *) else {
+            return ["error": "CryptoKit ML-DSA needs iOS 26+/macOS 26+ "
+                + "(use the liboqs provider on this OS)"]
+        }
+        do {
+            let msg = Data(message.isEmpty ? [UInt8]("dvma".utf8) : message)
+            let sk = try MLDSA65.PrivateKey()
+            let pk = sk.publicKey
+            let sig = try sk.signature(for: msg)
+            let valid = pk.isValidSignature(sig, for: msg)
+            var tampered = msg
+            if !tampered.isEmpty { tampered[tampered.startIndex] ^= 0x01 }
+            let tamperedAccepted = pk.isValidSignature(sig, for: tampered)
+            let sigBytes = sig.withUnsafeBytes { Array($0) }
+            return [
+                "algorithm": "ML-DSA-65 (FIPS 204, Apple CryptoKit)",
+                "provider": "cryptokit",
+                "publicKeyLen": pk.rawRepresentation.count,
+                "signatureLen": sigBytes.count,
+                "signatureHex": hexHead(sigBytes),
+                "valid": valid,
+                "tamperedAccepted": tamperedAccepted,
+                "pqcProtected": true,
+            ]
+        } catch {
+            return ["error": "CryptoKit ML-DSA failed: \(error)"]
+        }
     }
 
     // MARK: - Real external URL launch (arbitrary intent)

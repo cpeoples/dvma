@@ -7,7 +7,7 @@
 #
 # This config keeps the full upstream rule set active everywhere (so a genuine
 # leaked key, token, or private key still fails the scan) and allowlists ONLY
-# the specific, clearly-fake training fixtures - by value and by their known
+# the specific, clearly-fake training fixtures, by value and by their known
 # file paths. Keep this list tight: never allowlist a whole directory or a
 # broad pattern that could mask a real secret.
 title = "DVMA gitleaks config"
@@ -25,10 +25,19 @@ regexes = [
   '''sk-DVMA00hardcodedTESTkeyAA11bb22cc33dd44ee55ff6677''',
   '''AIzaSyD-DVMA-FAKE-KEY-0123456789abcdefGHI''',
   '''firebase-admin-secret-do-not-ship''',
+  # Fake, self-labeled payment-provider keys shaped like each vendor's format
+  # (payment_fixtures.dart). Published Stripe-test-style / clearly-DVMA values.
+  '''sk_test_DVMA00FAKEstripeKEY1234567890ab''',
+  '''whsec_DVMA00FAKEwebhookSECRET1234567890''',
+  '''FLWSECK_TEST-0123456789abcdef0123456789abcdef-X''',
+  '''rzp_test_DVMA0FAKEkey1''',
+  '''sq0atp-DVMA00FAKEsquareTOKEN12''',
 ]
 
 # The two files that host those fixtures, as defense in depth.
 paths = [
   '''lib/modules/ai_ml/hardcoded_llm_api_keys/llm_api_config\.dart''',
   '''lib/modules/supply_chain/insecure_firebase_cloud_config/firebase_cloud_config\.dart''',
+  # Published-sandbox PANs + fake provider keys for the storage/forensics demo.
+  '''lib/modules/storage/insecure_local_storage/payment_fixtures\.dart''',
 ]

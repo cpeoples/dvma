@@ -101,6 +101,7 @@ meta:
 category_order:
 - storage
 - crypto
+- quantum
 - auth
 - network
 - platform

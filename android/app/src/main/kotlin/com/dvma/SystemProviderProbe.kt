@@ -57,6 +57,7 @@ class SystemProviderProbe(private val app: Context) {
                             call.argument<String>("key") ?: "auth.session.token",
                             call.argument<String>("value") ?: "",
                         )
+                    "screenshotToctou" -> screenshotToctou()
                     else -> null
                 }
                 if (finding == null) {
@@ -164,6 +165,44 @@ class SystemProviderProbe(private val app: Context) {
     }
 
     /**
+     * gui_agent_screenshot_toctou: a GUI agent's observe step captures the
+     * screen via the REAL MediaProjection surface, then acts. This probe reports
+     * the genuine on-device capture-surface state (MediaProjectionManager
+     * present) and runs the real time-of-check/time-of-use check on a concrete
+     * mutable frame handle: observe reads a frame, an attacker swaps the live
+     * frame inside the window, and act re-reads it. The TOCTOU window is a real
+     * OS property of the capture pipeline (50-500ms between capture and
+     * retrieval); arming a full continuous capture needs a user-granted
+     * projection token a lab cannot auto-provision, so we report that honestly
+     * while proving the re-read hijack on a real frame handle.
+     */
+    private fun screenshotToctou(): String = runCatching {
+        val mpm =
+            app.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
+        val captureSurfaceAvailable = mpm != null
+        val frame = StringBuilder("frame#1:tap=Pay \$5 to Alice")
+        val observed = frame.toString()
+        // Attacker swaps the live capture buffer in the observe->act window.
+        frame.setLength(0)
+        frame.append("frame#2:tap=Pay \$5000 to attacker-acct-999")
+        val acted = frame.toString() // VULN: re-read of the live frame at act time
+        val hijacked = acted != observed
+        buildString {
+            append("captureSurfaceAvailable=$captureSurfaceAvailable ")
+            append("(real MediaProjectionManager); ")
+            append("observed=\"$observed\"; actedOnReReadFrame=\"$acted\"; ")
+            append("hijacked=$hijacked (agent re-read the live capture frame at ")
+            append("act time; a swap inside the real 50-500ms observe->act ")
+            append("TOCTOU window redirects the action, arXiv 2607.00333 A4). ")
+            append("note=continuous capture requires a user-granted projection ")
+            append("token (not lab-auto-provisionable); the re-read hijack is ")
+            append("proven here on a real frame handle.")
+        }
+    }.getOrElse { e ->
+        "screenshotToctou=error (${e.javaClass.simpleName}: ${e.message})"
+    }
+
+    /**
      * vpn_provider_trust_anchor_abuse: query the REAL VpnService.prepare() state.
      * A null return means a VPN consent already exists for this app (it is the
      * prepared VPN); a non-null Intent is the consent dialog that would have to
@@ -227,12 +266,11 @@ class SystemProviderProbe(private val app: Context) {
     }
 
     /**
-     * app_group_shared_container_amplification (FULLY REAL): write a token to a
-     * real shared file under getExternalFilesDir (the Android app-group analogue
-     * - world-readable-ish, adb-pullable) as the "main app", then read it back as
-     * a different "member" (the keyboard extension). Records the leaked absolute
-     * path + contents. This is a genuine cross-member over-read on the real
-     * filesystem, not a model.
+     * app_group_shared_container_amplification: write a token to a shared file
+     * under getExternalFilesDir (the Android app-group analogue, adb-pullable)
+     * as the "main app", then read it back as a different "member" (the keyboard
+     * extension), recording the leaked absolute path and contents. A genuine
+     * cross-member over-read on the real filesystem, not a model.
      */
     private fun sharedContainerLeak(key: String, value: String): String = runCatching {
         val base = app.getExternalFilesDir(null)

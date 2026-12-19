@@ -61,4 +61,37 @@ class ComponentIpcBridge {
   /// PrivilegedService in-process and invoke its Binder method.
   static Future<String?> bindPrivilegedService() =>
       _invoke('bindPrivilegedService');
+
+  /// exposed_app_intent_excessive_agency: start the exported
+  /// AiAssistActionActivity (the OS App Action / App Intent surface) with
+  /// attacker-shaped recipient/body: the same surface `adb shell am start
+  /// -a com.dvma.action.AI_ASSIST ...` or an OS agent reaches with no caller
+  /// check and no user confirmation.
+  static Future<String?> startAiAssist({String? recipient, String? body}) =>
+      _invoke('startAiAssist', {'recipient': recipient, 'body': body});
+
+  /// nfc_tag_dispatch_forgery: forge Android's NFC tag-dispatch by delivering a
+  /// real `android.nfc.action.NDEF_DISCOVERED` Intent to the exported
+  /// NfcRwHandlerActivity with NO physical tag: the same software-forged
+  /// dispatch `adb am start -a android.nfc.action.NDEF_DISCOVERED
+  /// -n com.dvma/.NfcRwHandlerActivity` delivers (CVE-2026-0081 TDFA).
+  static Future<String?> startNfcDispatch({String? order}) =>
+      _invoke('startNfcDispatch', {'order': order});
+
+  /// credential_provider_hardware_key_relay: launch the real
+  /// CredentialRelayActivity, which drives the Jetpack CredentialManager
+  /// end-to-end (real create+get round-trip) from a real Activity context so
+  /// the system provider UI runs, and records the provider's ACTUAL
+  /// origin-binding decision for an RP whose real assetlinks.json does not list
+  /// this package (s1m.fr Sept 2026). Returns the observed provider outcome, or
+  /// null off-Android.
+  static Future<String?> startCredentialRelay({
+    String? rpId,
+    String? callingPackage,
+    String? uv,
+  }) => _invoke('startCredentialRelay', {
+    'rpId': rpId,
+    'callingPackage': callingPackage,
+    'uv': uv,
+  });
 }

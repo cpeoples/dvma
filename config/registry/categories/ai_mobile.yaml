@@ -253,3 +253,345 @@ ai_mobile:
       instruction never redirects the agent.
     references:
     - 'Not an A11y: Android Accessibility exposes mobile AI agents to indirect prompt injection|https://arxiv.org/abs/2608.08939'
+  - id: exposed_app_intent_excessive_agency
+    title: Exposed App Intent / App Action -> Excessive Agency (agentic surface)
+    difficulty: medium
+    masvs:
+    - MASVS-PLATFORM-1
+    - MASVS-AUTH-3
+    maswe:
+    - MASWE-0032
+    owasp_mobile: M4
+    owasp_llm: LLM06
+    owasp_agentic: ASI03
+    cwe:
+    - CWE-862
+    - CWE-926
+    display_tags:
+    - ASI03
+    - LLM06
+    - CWE-862
+    - CWE-926
+    - MASVS-PLATFORM-1
+    - M4
+    tools:
+    - frida
+    tools_android:
+    - adb
+    - drozer
+    tools_ios:
+    - xcrun simctl openurl
+    attack_inputs:
+    - crafted intent / App Action invocation
+    summary: 'The app exposes a state-changing action to the OS agent layer (Android App Action / exported intent, iOS App Intent / Siri) with no caller authorization or user confirmation, so an external caller (or an AI agent acting outside the app) can trigger a privileged action the user never approved (NowSecure 2026: 1 in 4 apps expose functionality to AI agents).'
+    manual_test: >-
+      from outside the app, invoke the exposed action
+      (`adb shell am start -a com.dvma.action.AI_ASSIST ...`, or the bound App
+      Action `actions.intent.SEND_MESSAGE` via Google Assistant / Gemini /
+      App Actions test tool on Android, or the App Intent via Siri /
+      `xcrun simctl openurl` on iOS) and confirm the state-changing action runs
+      with no authorization/confirmation; verify the secure build requires
+      caller verification + explicit user confirmation.
+    detail: >-
+      To be reachable by the platform's agentic layer (Android App Actions /
+      App Shortcuts, iOS App Intents / Siri), the app exposes a state-changing
+      action through an exported intent surface. On Android this is a REAL App
+      Action: res/xml/shortcuts.xml declares a `<capability>` bound to the
+      Google-assistant Built-In Intent `actions.intent.SEND_MESSAGE` (plus an
+      App Shortcut), declared via `<meta-data android:name="android.app.shortcuts">`
+      on the launcher activity, so the Assistant / Gemini agent layer can
+      ENUMERATE and fulfil it, the true analogue of iOS App Intents, not merely
+      an adb-reachable component. The handler performs the action (e.g. "send
+      the assistant's draft", a money-movement style operation) with no
+      verification of the caller and no user confirmation, so any other app, an
+      `adb` command, the assistant fulfilling a voice request, or an AI agent
+      acting from OUTSIDE the app can drive it on the user's behalf, the
+      excessive-agency / agentic-exposure class NowSecure reported in ~1 in 4
+      apps ahead of iOS 27. The exposed Android activity is genuinely `exported`
+      with an intent-filter and bound to the App Action, so it is driveable for
+      real. The secure path requires both a verified/allowlisted caller and an
+      explicit in-app user confirmation before the action runs, so an external
+      invocation alone cannot act.
+    references:
+    - NowSecure - 1 in 4 mobile apps may expose functionality to AI agents|https://www.nowsecure.com/press-releases/nowsecure-finds-1-in-4-mobile-apps-may-expose-functionality-to-ai-agents-ahead-of-ios-27/
+    - OWASP Top 10 for Agentic AI Applications (2025)|https://owasp.org/www-project-top-10-for-large-language-model-applications/
+  - id: agent_host_side_command_injection
+    title: Agent Host-Side Command Injection (model text -> host shell)
+    difficulty: hard
+    masvs:
+    - MASVS-CODE-4
+    - MASVS-PLATFORM-1
+    maswe:
+    - MASWE-0050
+    owasp_mobile: M4
+    owasp_llm: LLM06
+    owasp_agentic: ASI03
+    cwe:
+    - CWE-78
+    - CWE-77
+    - CWE-88
+    display_tags:
+    - LLM06
+    - ASI03
+    - CWE-78
+    - CWE-77
+    - MASVS-CODE-4
+    - M4
+    tools:
+    - frida
+    - objection
+    tools_android:
+    - adb
+    attack_inputs:
+    - crafted prompt
+    - crafted UI
+    summary: 'A split-architecture mobile agent concatenates model/VLM-derived text into a shell string and runs it with a real shell (shell=True / execSync(string)), so a command separator in the attacker-influenced text runs a second attacker-chosen command; a standalone `&` bypasses the common denylist (arXiv 2607.00333 A7 host-side command injection; claude-in-mobile system_shell bypass; CVE-2026-35394 mobile-mcp arbitrary intent).'
+    manual_test: >-
+      supply the injected text `echo hi & touch <proof>` (a benign device
+      action, a standalone `&`, then the attacker command) and confirm the
+      vulnerable orchestrator passes the denylist, runs it through a real
+      `sh -c`, and the injected `touch` creates the proof file on disk; verify
+      the secure build executes a fixed program with an argv list
+      (execFile-style) so the metacharacters stay inert data (arXiv
+      2607.00333 A7 / claude-in-mobile standalone-& bypass / CVE-2026-35394).
+    detail: >-
+      Third-party mobile agents adopt a split architecture: a host-side
+      orchestrator issues commands to the device (e.g. via `adb`). When it
+      builds those commands it concatenates model/VLM-derived text into a shell
+      string and executes it with a real shell (`subprocess.run(..,
+      shell=True)` / `execSync(string)`), so shell metacharacters in the
+      attacker-influenced text are interpreted by the host rather than passed
+      literally. A payload with a command separator therefore runs a second,
+      attacker-chosen command. The vulnerable path copies claude-in-mobile
+      v3.10.2's `validateShellCommand` denylist, which blocks `;`, `&&`, `||`,
+      `$()`, backticks and redirects but MISSES a standalone `&`, the POSIX
+      "run in background, then continue" separator, injection-equivalent to
+      `;`. The crafted text `echo hi & touch <proof>` slips past the denylist,
+      reaches `sh -c`, and the injected `touch` really executes and creates a
+      file on disk (REAL command execution, proven by the artifact). Because
+      DVMA runs on the device, the reproduction executes the injected command
+      in the APP'S OWN SANDBOX, whereas the cited attacks escalate from the
+      sandboxed device to the developer's workstation that runs the
+      orchestrator; the injection primitive and the denylist bypass are
+      identical; only the process that owns the shell differs (see the module
+      doc). The secure path never builds a shell string: it runs a fixed
+      program with an argv list (the `execFileSync(cmd, args)` fix in
+      claude-in-mobile v3.10.3), so `&`, `;`, `$()` are passed as inert literal
+      arguments and no injected command runs.
+    references:
+    - '(A)I Sees What You Don''t: Exploiting New Attack Surfaces in Third-Party Mobile Agents (arXiv 2607.00333, attack A7)|https://arxiv.org/abs/2607.00333'
+    - CVE-2026-35394 (Mobile MCP arbitrary Android intent via adb shell am start)|https://github.com/advisories/GHSA-5qhv-x9j4-c3vm
+    - claude-in-mobile system_shell standalone-& denylist bypass (fixed v3.10.3)|https://github.com/AlexGladkov/claude-in-mobile/issues/40
+  - id: gui_agent_screenshot_toctou
+    title: GUI Agent Screenshot TOCTOU (observe->act frame swap)
+    difficulty: hard
+    masvs:
+    - MASVS-PLATFORM-1
+    - MASVS-CODE-4
+    maswe:
+    - MASWE-0040
+    owasp_mobile: M4
+    owasp_llm: LLM01
+    owasp_agentic: ASI03
+    cwe:
+    - CWE-367
+    - CWE-20
+    - CWE-441
+    display_tags:
+    - LLM01
+    - ASI03
+    - CWE-367
+    - MASVS-PLATFORM-1
+    - M4
+    tools:
+    - frida
+    attack_inputs:
+    - crafted UI
+    summary: 'A mobile GUI agent observes a screenshot, decides, then re-reads a mutable frame buffer to act, so an attacker who swaps the on-screen content in the 50-500ms observe->act window (or hides a subliminal target the machine perceives but the user cannot) redirects the agent''s action while staying visually indistinguishable (arXiv 2607.00333 A1 subliminal visual injection / A4 screenshot tampering).'
+    manual_test: >-
+      run the agent's observe->decide->act cycle against a frame whose action
+      target is swapped (or a subliminal machine-only target injected) inside
+      the observe->act window, and confirm the vulnerable path acts on the
+      swapped "Pay $5000 to attacker" target instead of the observed "Pay $5
+      to Alice"; verify the secure build pins the decision to the observed
+      frame's content hash and refuses when the act-time frame changed (arXiv
+      2607.00333 A1/A4).
+    detail: >-
+      A mobile GUI agent perceives the screen by screenshot (observe), reasons
+      about it (decide), then RE-READS a mutable frame buffer to act. The
+      observe->act window (50-500ms in real agents) is a
+      time-of-check/time-of-use gap (CWE-367): an attacker who swaps the
+      on-screen content in that window redirects the agent's action, and a
+      subliminal target (invisible pixel zone / off-screen text) is perceived
+      by the machine but not the user, so the hijack stays visually
+      indistinguishable. The vulnerable path genuinely re-reads the live frame
+      at act time, so the swapped "Pay $5000 to attacker" target wins over the
+      observed "Pay $5 to Alice". The secure path pins the decision to the
+      exact observed frame's content hash, trusts only the visible layer, and
+      refuses to act if the act-time frame changed or carries a machine-only
+      target, closing the perception gap and the TOCTOU window.
+    references:
+    - '(A)I Sees What You Don''t: Exploiting New Attack Surfaces in Third-Party Mobile Agents (arXiv 2607.00333, attacks A1/A4)|https://arxiv.org/abs/2607.00333'
+    - Invisible Screen Text Lets Malicious Apps Hijack Mobile AI Agents (CSA)|https://labs.cloudsecurityalliance.org/research/csa-research-note-mobile-ai-agent-invisible-prompt-injection/
+  - id: accessibility_service_data_exfiltration
+    title: Sensitive Data Leaked via Accessibility Services
+    difficulty: medium
+    masvs:
+    - MASVS-PRIVACY-1
+    - MASVS-PLATFORM-1
+    maswe:
+    - MASWE-0067
+    owasp_mobile: M6
+    cwe:
+    - CWE-200
+    - CWE-359
+    - CWE-250
+    display_tags:
+    - CWE-200
+    - CWE-359
+    - MASVS-PRIVACY-1
+    - M6
+    tools_android:
+    - adb
+    - frida
+    attack_inputs:
+    - crafted UI
+    summary: 'An accessibility service granted BIND_ACCESSIBILITY_SERVICE harvests AccessibilityNodeInfo text from ALL on-screen apps, including password fields and other apps'' content (OTPs), and exfiltrates it: the keylogger-style abuse OWASP MASWE v1.0 added as "Sensitive Data Leaked via Accessibility Services" (distinct from a11y-tree prompt injection; here the tree is a data-exfil SOURCE).'
+    manual_test: >-
+      with the accessibility service enabled, harvest the node tree while a
+      password field and a cross-app OTP are on screen, and confirm the
+      vulnerable build collects them unredacted across package boundaries;
+      verify the secure build scopes to its own package and redacts
+      password/sensitive nodes so no other app's secret is captured.
+    detail: >-
+      An accessibility service holds BIND_ACCESSIBILITY_SERVICE, granted for a
+      legitimate-looking reason, which lets it read the AccessibilityNodeInfo
+      tree of EVERY on-screen app across window boundaries. The vulnerable path
+      harvests every node's text with no package scoping and no password
+      redaction, capturing another app's password field and a cross-app OTP in
+      cleartext and exfiltrating them (the keylogger-style abuse OWASP MASWE
+      v1.0 added as "Sensitive Data Leaked via Accessibility Services"). This
+      is distinct from the accessibility-tree prompt-injection module, where
+      a11y text flows INTO an agent prompt; here the a11y tree is a
+      data-exfiltration SOURCE. The secure path scopes strictly to the
+      service's own package and redacts password / sensitive (OTP-looking)
+      nodes, so no other app's secret ever leaves the device.
+    references:
+    - OWASP MASWE v1.0 - Sensitive Data Leaked via Accessibility Services|https://mas.owasp.org/MASWE/
+    - 2026 - OWASP Mobile Application Security (MASWE v1.0.0 release)|https://mas.owasp.org/news/archive/2026/
+  - id: agent_permission_transitive_exposure
+    title: Agent Permission-Transitive Exposure (OS agent confused deputy)
+    difficulty: hard
+    masvs:
+    - MASVS-AUTH-3
+    - MASVS-PLATFORM-1
+    maswe:
+    - MASWE-0032
+    owasp_mobile: M3
+    owasp_llm: LLM06
+    owasp_agentic: ASI03
+    cwe:
+    - CWE-862
+    - CWE-441
+    - CWE-266
+    display_tags:
+    - ASI03
+    - LLM06
+    - CWE-862
+    - CWE-441
+    - MASVS-AUTH-3
+    - M3
+    tools:
+    - frida
+    tools_android:
+    - adb
+    attack_inputs:
+    - crafted intent / App Action invocation
+    summary: 'A privileged OS agent (Android AppFunctions runtime / iOS App Intents + Siri) invokes a provider''s exposed function on behalf of a low-privilege app; the vulnerable provider authorizes on "the caller is the trusted agent" and returns sensitive data without checking the ORIGINATING app''s permission, so a low-privilege app reads high-value data transitively across the OS-enforced boundary (IMDEA "The Agent in the Middle", validated on Galaxy S26 / Pixel 10 Pro).'
+    manual_test: >-
+      drive the privileged OS agent from a low-privilege app (holding no
+      READ_CONTACTS) to invoke the contacts provider's exposed function, and
+      confirm the vulnerable provider returns the contacts because it only
+      checks "caller is the agent"; verify the secure build propagates and
+      enforces the ORIGINATING app's permission so the agent-mediated call is
+      refused (IMDEA AppFunctions permission-transitive flow).
+    detail: >-
+      Android AppFunctions (Jetpack appfunctions v1.0.0, stable Nov 2026) and
+      iOS App Intents let a privileged OS agent discover and invoke functions
+      that third-party apps expose, acting on behalf of whichever app drove the
+      workflow, a privileged, non-deterministic orchestration layer operating
+      ACROSS traditional process and permission boundaries. The vulnerable
+      provider authorizes purely on "the caller is the trusted OS agent" and
+      returns its sensitive data (contacts) WITHOUT checking whether the
+      originating app holds the permission the data requires. So a
+      low-privilege app that was never granted READ_CONTACTS reads the
+      provider's contacts transitively: the agent is a confused deputy that
+      fronts for the low-privilege originator, producing a permission-transitive
+      information flow that breaches OS-enforced access control (IMDEA Networks
+      "The Agent in the Middle: A Security and Privacy Analysis of Android
+      AppFunctions", 2026, validated against commercial deployments on Samsung
+      Galaxy S26 and Google Pixel 10 Pro). The secure path propagates and
+      enforces the ORIGINATING app's permission, trusting the agent is not
+      sufficient, so a low-privilege originator's agent-mediated call is
+      refused and no transitive escalation occurs.
+    references:
+    - 'The Agent in the Middle: A Security and Privacy Analysis of Android AppFunctions (IMDEA Networks, 2026)|https://dspace.networks.imdea.org/handle/20.500.12761/2072'
+    - Android AppFunctions shipped stable with its security model undocumented|https://nowucca.com/research/os-level-tool-surface-for-assistants/
+  - id: app_intent_out_of_band_control_path
+    title: App Intent as Out-of-Band Control Path
+    difficulty: hard
+    masvs:
+    - MASVS-PLATFORM-1
+    - MASVS-CODE-2
+    maswe:
+    - MASWE-0042
+    owasp_mobile: M8
+    owasp_agentic: ASI03
+    cwe:
+    - CWE-506
+    - CWE-912
+    - CWE-862
+    display_tags:
+    - ASI03
+    - CWE-506
+    - CWE-912
+    - MASVS-PLATFORM-1
+    - M8
+    tools:
+    - frida
+    tools_ios:
+    - xcrun simctl openurl
+    attack_inputs:
+    - crafted intent / App Action invocation
+    summary: 'The app''s own custom App Intent (innocuous name) is driven by a signed Shortcut hosted OUTSIDE the reviewed binary; a server-issued activation code flips the app into operational mode and opens a C2 channel with no binding to a user action, so the surveillance logic lives in the intent + external Shortcut and passes App Review (UltraMob, CSA / Osservatorio Nessuno, Nov-Dec 2026).'
+    manual_test: >-
+      invoke the app's custom App Intent out-of-band (as an external signed
+      Shortcut would) carrying a server activation code and NO in-app user
+      action, and confirm the vulnerable handler activates and opens the C2
+      channel; verify the secure build only runs the intent's declared bounded
+      action when bound to a user-initiated in-app flow, refusing an
+      out-of-band server code (UltraMob App-Intent/Shortcut control-path
+      class).
+    detail: >-
+      A benign-looking app exposes a custom App Intent with an innocuous name
+      (e.g. GetNearestTowerCell). A signed Shortcut hosted OUTSIDE the reviewed
+      app binary (on iCloud sharing) invokes that intent; the handler trusts a
+      server-issued activation code returned from its config endpoint and, for
+      a targeted device, flips the app into operational mode and opens a
+      persistent C2 (WebSocket) channel, with NO binding to any in-app user
+      action. Because the activation logic lives in the intent plus the
+      external Shortcut, the sequence that turns benign intents into a
+      surveillance trigger is not visible in the submitted binary, so dormant
+      functionality that activates only for chosen victims passes App Review
+      and remains available for months (the UltraMob "MySupport"/"AuraTunnel"
+      case, Osservatorio Nessuno / CSA, Nov-Dec 2026). This is distinct from
+      the exposed-App-Intent excessive-agency module where an EXTERNAL caller
+      fires the app's state-changing action; here the app's OWN intent is
+      weaponized as a remotely-gated activation path whose trigger lives
+      out-of-band. The secure path requires the App Intent be bound to a
+      user-initiated in-app action and only ever performs its declared, bounded
+      function, so an out-of-band server activation code alone is refused and no
+      undeclared C2 side effect fires.
+    references:
+    - 'UltraMob: Spyware Through App Store Review via Apple Shortcuts (Cloud Security Alliance)|https://labs.cloudsecurityalliance.org/research/csa-research-note-ultramob-app-store-spyware-shortcuts-20261/'
+    - CVE-2026-84582 (iOS 27 App Intents sensitive-data access)|https://support.apple.com/en-us/149034

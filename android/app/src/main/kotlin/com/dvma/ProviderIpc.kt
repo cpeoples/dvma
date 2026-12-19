@@ -5,9 +5,12 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 /**
  * Native surface for the exported-ContentProvider vulnerability modules.
@@ -33,6 +36,27 @@ class ProviderIpc(private val context: Context) {
     private val authority: String
         get() = "${BuildConfig.APPLICATION_ID}.provider.vuln"
 
+    // Blocking ContentResolver I/O (query/openInputStream/grant) must NOT run on
+    // the platform/main thread: the MethodChannel handler is invoked there, and
+    // a slow provider resolution would freeze the Flutter UI thread (an ANR-class
+    // hang that also wedges UIAutomator mid-walk). We hop the work to a background
+    // executor and deliver the MethodChannel result back on the main thread
+    // (Flutter requires result.success/error be called on the main thread).
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** Run [work] off the main thread; deliver its result (or error) on it. */
+    private fun dispatch(result: MethodChannel.Result, work: () -> String?) {
+        ioExecutor.execute {
+            val reply: Result<String?> = runCatching(work)
+            mainHandler.post {
+                reply
+                    .onSuccess { result.success(it) }
+                    .onFailure { result.error("provider_ipc_error", it.message, null) }
+            }
+        }
+    }
+
     fun register(engine: FlutterEngine) {
         MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
@@ -40,19 +64,19 @@ class ProviderIpc(private val context: Context) {
                     "applied" ->
                         result.success(EvidenceStore.read(call.argument<String>("key") ?: ""))
 
-                    "sqlInject" -> result.success(
-                        sqlInject(call.argument<String>("selection") ?: ""),
-                    )
+                    "sqlInject" -> dispatch(result) {
+                        sqlInject(call.argument<String>("selection") ?: "")
+                    }
 
-                    "callLog" -> result.success(callLog())
+                    "callLog" -> dispatch(result) { callLog() }
 
-                    "openTraversal" -> result.success(
-                        openTraversal(call.argument<String>("name") ?: ""),
-                    )
+                    "openTraversal" -> dispatch(result) {
+                        openTraversal(call.argument<String>("name") ?: "")
+                    }
 
-                    "grantUri" -> result.success(
-                        grantUri(call.argument<String>("uri")),
-                    )
+                    "grantUri" -> dispatch(result) {
+                        grantUri(call.argument<String>("uri"))
+                    }
 
                     else -> result.notImplemented()
                 }

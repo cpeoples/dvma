@@ -82,4 +82,9 @@ class SystemProviderBridge {
   /// check).
   static Future<String?> telephonyCapability({String? number}) =>
       _invoke('telephonyCapability', {'number': number});
+
+  /// gui_agent_screenshot_toctou: real on-device MediaProjection capture-surface
+  /// state + the genuine observe->act TOCTOU re-read hijack on a real frame
+  /// handle, or null off-Android.
+  static Future<String?> screenshotToctou() => _invoke('screenshotToctou');
 }

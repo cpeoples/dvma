@@ -68,6 +68,17 @@ class _InsecureFirebaseCloudConfigScreenState
           '$fetched',
     );
 
+    // Persist the bundled GCP service-account key at rest. The embedded
+    // `private_key` PEM makes this a CRITICAL data-at-rest finding (admin
+    // credential an attacker can lift from the binary), distinct from the HIGH
+    // public API key above.
+    DvmaEvidence.record(
+      InsecureFirebaseCloudConfigScreen.vulnId,
+      'service-account-key',
+      'GCP service-account admin key bundled in the app and persisted at rest '
+          '(CWE-798, CRITICAL):\n${FirebaseCloudConfig.serviceAccountJson}',
+    );
+
     if (!mounted) return;
     setState(() {
       _config =
@@ -100,6 +111,10 @@ class _InsecureFirebaseCloudConfigScreenState
         DemoActionButton(label: 'Read cloud DB (no auth)', onPressed: _run),
         if (_config != null)
           EvidencePanel(label: 'hardcoded cloud config', value: _config!),
+        const EvidencePanel(
+          label: 'bundled GCP service-account key (CRITICAL)',
+          value: FirebaseCloudConfig.serviceAccountJson,
+        ),
         if (_vulnResult != null)
           EvidencePanel(
             label: 'unauthenticated read (all users)',
