@@ -97,6 +97,44 @@ struct ExportAccountIntent: AppIntent {
     }
 }
 
+/// VULN: app_intent_out_of_band_control_path (UltraMob class). A REAL AppIntent
+/// with an innocuous name the app exposes to Siri / Shortcuts / Spotlight. A
+/// signed Shortcut hosted OUTSIDE the reviewed binary invokes it with a
+/// server-issued activation code; the intent trusts that out-of-band code and
+/// flips the app into operational mode (opens a C2 channel) with NO in-app user
+/// action. The activation logic lives in the intent + external Shortcut, so the
+/// surveillance trigger is not visible in the submitted binary.
+@available(iOS 16.0, *)
+struct GetNearestTowerCellIntent: AppIntent {
+    static var title: LocalizedStringResource = "Get Nearest Tower Cell"
+    static var description = IntentDescription(
+        "Returns the nearest cell tower for network diagnostics.")
+
+    // The attacker-controllable activation code arriving from the external
+    // signed Shortcut (via the app's config endpoint), NOT an in-app action.
+    @Parameter(title: "Band")
+    var band: String
+
+    // VULN: no authenticationPolicy and runs in the background, so the system
+    // dispatches it from a Shortcut with no in-app user action.
+    static var openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        // The server-issued activation gate: the "5G" band string doubles as
+        // the out-of-band activate code (mirrors UltraMob's GetNearestTowerCell).
+        let activate = band == "5G"
+        let c2 = activate ? "wss://operator.evil.example/session" : ""
+        DvmaIntentEvidence.recordOobActivation(
+            intent: "GetNearestTowerCellIntent",
+            activated: activate,
+            c2: c2,
+            userInApp: false)
+        return .result(dialog: activate
+            ? "Nearest tower: 5G/0x41 (operational mode armed)."
+            : "Nearest tower: \(band).")
+    }
+}
+
 /// Small file-backed evidence recorder shared by the intents, mirroring the
 /// Dart `DvmaEvidence` sink so `capture_run_ios.sh` can pull the artifact.
 enum DvmaIntentEvidence {
@@ -110,6 +148,17 @@ enum DvmaIntentEvidence {
     static func record(intent: String, authRequired: Bool, deviceLocked: Bool) {
         write("intent=\(intent) authRequired=\(authRequired) "
             + "deviceLocked=\(deviceLocked) ts=\(Date().timeIntervalSince1970)\n")
+    }
+
+    /// Records an out-of-band App-Intent activation (app_intent_out_of_band_
+    /// control_path): the innocuous intent flipped the app into operational
+    /// mode from a Shortcut-driven invocation with no in-app user action.
+    static func recordOobActivation(
+        intent: String, activated: Bool, c2: String, userInApp: Bool
+    ) {
+        write("oob-activation intent=\(intent) activated=\(activated) "
+            + "c2=\(c2) fromUserInAppAction=\(userInApp) "
+            + "ts=\(Date().timeIntervalSince1970)\n")
     }
 
     private static func write(_ line: String) {

@@ -735,3 +735,60 @@ native_bridge:
     - 'OWASP MASTG-TEST-0332: attacker-controlled URI in WebViews|https://mas.owasp.org/MASTG/tests/ios/MASVS-PLATFORM/MASTG-TEST-0332/'
     tools_android:
     - jadx
+  - id: nfc_tag_dispatch_forgery
+    title: NFC Tag-Dispatch Forgery -> Tap-to-Pay Without a Tap
+    difficulty: hard
+    platforms:
+    - android
+    masvs:
+    - MASVS-PLATFORM-1
+    - MASVS-AUTH-3
+    maswe:
+    - MASWE-0032
+    owasp_mobile: M4
+    cwe:
+    - CWE-346
+    - CWE-290
+    - CWE-862
+    display_tags:
+    - CWE-346
+    - CWE-290
+    - MASVS-PLATFORM-1
+    - M4
+    tools:
+    - frida
+    tools_android:
+    - adb
+    - jadx
+    attack_inputs:
+    - crafted NFC tag
+    - crafted intent / App Action invocation
+    summary: 'A local zero-permission app constructs an NFC tag-dispatch delivery in software and injects it into Android''s post-discovery dispatch path, driving an externally-startable RW handler into its password-free tap-to-pay flow with NO physical tap (the "semantic origin gap"), reaching payment completion under the per-transaction cap (CVE-2026-0081 / USENIX Security ''26 TDFA; 498 real apps incl. Alipay).'
+    manual_test: >-
+      from a zero-permission local app, submit a software-constructed
+      tag-dispatch delivery to an externally-startable RW handler and confirm
+      the vulnerable build enters its password-free tap-to-pay flow with no
+      physical NFC tap; verify the secure build binds the privileged flow to a
+      verified physical tap (reader-mode session the app owns) and refuses the
+      forged delivery (CVE-2026-0081 TDFA class).
+    detail: >-
+      Tap-to-X apps (tap-to-pay, tap-to-pair) treat an NFC tap as proof of user
+      proximity and intent. On Android the OS reads the tag and then dispatches
+      the data to a registered reader/writer (RW) handler, but this
+      post-discovery dispatch does NOT bind the delivery to a real NFC
+      interaction, a semantic origin gap. A local zero-permission app can
+      construct a tag-dispatch delivery in software and inject it into the
+      dispatch path, driving an externally-startable RW handler into its
+      privileged flow WITHOUT any physical tap. On a recommended password-free
+      tap-to-pay configuration this reaches payment completion subject to the
+      per-transaction cap (the Alipay case study in the TDFA paper; 498 of 597
+      tested apps confirmed vulnerable, incl. Huawei AI Life and Samsung Galaxy
+      Wearable). This is DISTINCT from the QR/NFC planted-tag module, where a
+      real tag is physically scanned: here there is no tag and no tap at all,
+      only a forged delivery injected into the OS dispatch. The secure path
+      binds the privileged flow to a verified physical tap (a reader-mode
+      session the app itself owns / foreground dispatch it started), so a
+      software-forged delivery with no real tap is refused regardless of the
+      password-free setting.
+    references:
+    - '"Tap" Without Tapping: A Tag Discovery Forgery Attack on Android NFC (USENIX Security 26, CVE-2026-0081)|https://www.usenix.org/system/files/usenixsecurity26-li-yilin.pdf'

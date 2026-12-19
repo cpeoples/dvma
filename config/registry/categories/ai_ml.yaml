@@ -440,3 +440,37 @@ ai_ml:
       whitespace, so the invisible instruction survives and the assistant
       obeys it. A correct sanitizer strips all zero-width and formatting
       control characters before trusting the text.
+  - id: model_endpoint_override_hijack
+    title: Model Endpoint Override Hijack
+    difficulty: medium
+    masvs:
+    - MASVS-NETWORK-1
+    - MASVS-CODE-4
+    maswe:
+    - MASWE-0048
+    mastg_v2:
+    - MASTG-TEST-0233
+    owasp_mobile: M4
+    owasp_llm: LLM03
+    cwe:
+    - CWE-349
+    - CWE-494
+    display_tags:
+    - LLM03
+    - CWE-349
+    tools:
+    - mitmproxy
+    - adb
+    attack_inputs:
+    - crafted deep link
+    summary: The LLM endpoint can be redirected at runtime via a deep link, pointing the app at an attacker-controlled model.
+    manual_test: >-
+      Send the app a deep link that sets the model base URL to a host you
+      control, then confirm subsequent completions are served by your model.
+    detail: >-
+      The assistant reads its model base URL from mutable runtime config that a
+      deep link can overwrite with no allow-list or confirmation. An attacker
+      who can deliver a link (QR, another app, a web page) repoints the app at a
+      hostile model that returns attacker-chosen output - a model supply-chain /
+      confused-deputy hijack. A correct implementation pins the endpoint to a
+      vetted allow-list and never lets untrusted input change it.

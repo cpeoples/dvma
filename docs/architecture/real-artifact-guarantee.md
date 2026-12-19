@@ -11,6 +11,30 @@ This is verifiable end-to-end on a device with
 triggers its demo action(s), and asserts an evidence panel appears, on-device
 proof the vulnerable path ran in each module.
 
+### User-presence gate: credential_provider_hardware_key_relay
+
+One module, `credential_provider_hardware_key_relay`, drives a real cross-app
+Jetpack `CredentialManager` round-trip that launches the system (GMS)
+credential-provider UI and finishes only after a genuine user-presence gate.
+`verify_all_modules.sh` starts the exported `CredentialRelayActivity` directly
+(the path a real attacker app or `adb` would use), advances the provider sheet,
+and supplies real presence at the keyguard without ever bypassing user
+verification.
+
+Presence needs a screen lock. When `DVMA_LAB_PIN` is set, the verifier owns that
+lock for the duration of the run: it sets the PIN immediately before the module,
+clears it immediately after (success or failure), and a `trap ... EXIT INT TERM`
+guarantees the clear even on interrupt, so no lock state is ever left on the
+device. When `DVMA_LAB_PIN` is unset, nothing touches the lock and the gate is
+left for a human.
+
+This set/clear/trap lifecycle lives only in the shell verifier, the only
+automation that drives the real Activity. The Appium and XCUITest walks exercise
+this module through its in-app model instead, so they never set a lock. If a
+future change points those walks at the real `CredentialRelayActivity`, they
+must adopt the same set/clear-plus-trap discipline, there is no shared hook that
+would apply it automatically.
+
 ## iOS evidence tiers
 
 On iOS the same walk runs via the wired `RunnerUITests` XCUITest target. Because

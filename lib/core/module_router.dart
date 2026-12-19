@@ -19,6 +19,7 @@ import '../modules/ai_ml/hardcoded_llm_api_keys/hardcoded_llm_api_keys_screen.da
 import '../modules/ai_ml/hidden_context_exposure/hidden_context_exposure_screen.dart';
 import '../modules/ai_ml/insecure_ondevice_model_storage/insecure_ondevice_model_storage_screen.dart';
 import '../modules/ai_ml/insecure_output_handling/insecure_output_handling_screen.dart';
+import '../modules/ai_ml/model_endpoint_override_hijack/model_endpoint_override_hijack_screen.dart';
 import '../modules/ai_ml/ondevice_model_extraction/ondevice_model_extraction_screen.dart';
 import '../modules/ai_ml/prompt_injection_direct/prompt_injection_direct_screen.dart';
 import '../modules/ai_ml/prompt_injection_indirect/prompt_injection_indirect_screen.dart';
@@ -27,13 +28,20 @@ import '../modules/ai_ml/system_prompt_leakage/system_prompt_leakage_screen.dart
 import '../modules/ai_ml/unbounded_ai_resource_consumption/unbounded_ai_resource_consumption_screen.dart';
 import '../modules/ai_ml/unicode_invisible_prompt_injection/unicode_invisible_prompt_injection_screen.dart';
 import '../modules/ai_ml/unverified_model_supply_chain/unverified_model_supply_chain_screen.dart';
+import '../modules/ai_mobile/accessibility_service_data_exfiltration/accessibility_service_data_exfiltration_screen.dart';
 import '../modules/ai_mobile/accessibility_tree_prompt_injection/accessibility_tree_prompt_injection_screen.dart';
+import '../modules/ai_mobile/agent_host_side_command_injection/agent_host_side_command_injection_screen.dart';
+import '../modules/ai_mobile/agent_permission_transitive_exposure/agent_permission_transitive_exposure_screen.dart';
 import '../modules/ai_mobile/ai_output_command_tool_injection/ai_output_command_tool_injection_screen.dart';
 import '../modules/ai_mobile/ai_output_to_intent_url/ai_output_to_intent_url_screen.dart';
 import '../modules/ai_mobile/ai_output_to_webview_xss/ai_output_to_webview_xss_screen.dart';
+import '../modules/ai_mobile/app_intent_out_of_band_control_path/app_intent_out_of_band_control_path_screen.dart';
+import '../modules/ai_mobile/exposed_app_intent_excessive_agency/exposed_app_intent_excessive_agency_screen.dart';
+import '../modules/ai_mobile/gui_agent_screenshot_toctou/gui_agent_screenshot_toctou_screen.dart';
 import '../modules/ai_mobile/untrusted_mobile_input_to_llm/untrusted_mobile_input_to_llm_screen.dart';
 import '../modules/auth/biometric_authorization_not_bound/biometric_authorization_not_bound_screen.dart';
 import '../modules/auth/client_side_only_authorization/client_side_only_authorization_screen.dart';
+import '../modules/auth/credential_provider_hardware_key_relay/credential_provider_hardware_key_relay_screen.dart';
 import '../modules/auth/credential_provider_release_authorization/credential_provider_release_authorization_screen.dart';
 import '../modules/auth/cross_app_otp_credential_leak/cross_app_otp_credential_leak_screen.dart';
 import '../modules/auth/deeplink_authentication_bypass/deeplink_authentication_bypass_screen.dart';
@@ -84,6 +92,7 @@ import '../modules/native_bridge/embedded_miniapp_secret_exposure/embedded_minia
 import '../modules/native_bridge/exported_broadcast_receiver_spoof/exported_broadcast_receiver_spoof_screen.dart';
 import '../modules/native_bridge/js_bridge_callback_id_injection/js_bridge_callback_id_injection_screen.dart';
 import '../modules/native_bridge/js_bridge_exposes_privileged_api/js_bridge_exposes_privileged_api_screen.dart';
+import '../modules/native_bridge/nfc_tag_dispatch_forgery/nfc_tag_dispatch_forgery_screen.dart';
 import '../modules/native_bridge/provider_metadata_to_filesystem_traversal/provider_metadata_to_filesystem_traversal_screen.dart';
 import '../modules/native_bridge/qr_nfc_to_privileged_action/qr_nfc_to_privileged_action_screen.dart';
 import '../modules/native_bridge/shared_webview_miniapp_isolation/shared_webview_miniapp_isolation_screen.dart';
@@ -176,6 +185,10 @@ import '../modules/privacy/no_tracking_transparency_prompt/no_tracking_transpare
 import '../modules/privacy/notification_alternate_surface_disclosure/notification_alternate_surface_disclosure_screen.dart';
 import '../modules/privacy/pii_in_analytics_events/pii_in_analytics_events_screen.dart';
 import '../modules/privacy/privacy_control_alternate_path_bypass/privacy_control_alternate_path_bypass_screen.dart';
+import '../modules/quantum/harvest_now_decrypt_later/harvest_now_decrypt_later_screen.dart';
+import '../modules/quantum/quantum_downgrade_negotiation/quantum_downgrade_negotiation_screen.dart';
+import '../modules/quantum/quantum_vulnerable_key_exchange/quantum_vulnerable_key_exchange_screen.dart';
+import '../modules/quantum/quantum_vulnerable_signature/quantum_vulnerable_signature_screen.dart';
 import '../modules/resilience/anti_debugging_bypass/anti_debugging_bypass_screen.dart';
 import '../modules/resilience/anti_tampering_integrity_bypass/anti_tampering_integrity_bypass_screen.dart';
 import '../modules/resilience/app_attestation_absent/app_attestation_absent_screen.dart';
@@ -266,6 +279,10 @@ class ModuleRouter {
     'weak_key_derivation': _buildWeakKeyDerivationScreen,
     'improper_signature_verification':
         _buildImproperSignatureVerificationScreen,
+    'harvest_now_decrypt_later': _buildHarvestNowDecryptLaterScreen,
+    'quantum_vulnerable_key_exchange': _buildQuantumVulnerableKeyExchangeScreen,
+    'quantum_vulnerable_signature': _buildQuantumVulnerableSignatureScreen,
+    'quantum_downgrade_negotiation': _buildQuantumDowngradeNegotiationScreen,
     'developer_backdoor': _buildDeveloperBackdoorScreen,
     'username_enumeration': _buildUsernameEnumerationScreen,
     'weak_password_policy': _buildWeakPasswordPolicyScreen,
@@ -287,6 +304,8 @@ class ModuleRouter {
     'weak_session_management': _buildWeakSessionManagementScreen,
     'biometric_authorization_not_bound':
         _buildBiometricAuthorizationNotBoundScreen,
+    'credential_provider_hardware_key_relay':
+        _buildCredentialProviderHardwareKeyRelayScreen,
     'credential_provider_release_authorization':
         _buildCredentialProviderReleaseAuthorizationScreen,
     'identity_credential_presentation_binding':
@@ -462,6 +481,7 @@ class ModuleRouter {
     'hidden_context_exposure': _buildHiddenContextExposureScreen,
     'insecure_ondevice_model_storage': _buildInsecureOndeviceModelStorageScreen,
     'insecure_output_handling': _buildInsecureOutputHandlingScreen,
+    'model_endpoint_override_hijack': _buildModelEndpointOverrideHijackScreen,
     'ondevice_model_extraction': _buildOndeviceModelExtractionScreen,
     'prompt_injection_indirect': _buildPromptInjectionIndirectScreen,
     'unicode_invisible_prompt_injection':
@@ -479,13 +499,24 @@ class ModuleRouter {
         _buildMcpCapabilityAttestationAbsentScreen,
     'mcp_open_url_arbitrary_intent': _buildMcpOpenUrlArbitraryIntentScreen,
     'mcp_tool_poisoning': _buildMcpToolPoisoningScreen,
+    'accessibility_service_data_exfiltration':
+        _buildAccessibilityServiceDataExfiltrationScreen,
     'ai_output_to_intent_url': _buildAiOutputToIntentUrlScreen,
+    'exposed_app_intent_excessive_agency':
+        _buildExposedAppIntentExcessiveAgencyScreen,
     'untrusted_mobile_input_to_llm': _buildUntrustedMobileInputToLlmScreen,
     'accessibility_tree_prompt_injection':
         _buildAccessibilityTreePromptInjectionScreen,
+    'agent_host_side_command_injection':
+        _buildAgentHostSideCommandInjectionScreen,
+    'agent_permission_transitive_exposure':
+        _buildAgentPermissionTransitiveExposureScreen,
     'ai_output_command_tool_injection':
         _buildAiOutputCommandToolInjectionScreen,
     'ai_output_to_webview_xss': _buildAiOutputToWebviewXssScreen,
+    'app_intent_out_of_band_control_path':
+        _buildAppIntentOutOfBandControlPathScreen,
+    'gui_agent_screenshot_toctou': _buildGuiAgentScreenshotToctouScreen,
     'webview_safe_browsing_disabled': _buildWebviewSafeBrowsingDisabledScreen,
     'embedded_miniapp_secret_exposure':
         _buildEmbeddedMiniappSecretExposureScreen,
@@ -501,6 +532,7 @@ class ModuleRouter {
     'js_bridge_callback_id_injection': _buildJsBridgeCallbackIdInjectionScreen,
     'js_bridge_exposes_privileged_api':
         _buildJsBridgeExposesPrivilegedApiScreen,
+    'nfc_tag_dispatch_forgery': _buildNfcTagDispatchForgeryScreen,
     'provider_metadata_to_filesystem_traversal':
         _buildProviderMetadataToFilesystemTraversalScreen,
     'shared_webview_miniapp_isolation':
@@ -598,6 +630,15 @@ class ModuleRouter {
   static Widget _buildImproperSignatureVerificationScreen(
     BuildContext context,
   ) => const ImproperSignatureVerificationScreen();
+  static Widget _buildHarvestNowDecryptLaterScreen(BuildContext context) =>
+      const HarvestNowDecryptLaterScreen();
+  static Widget _buildQuantumVulnerableKeyExchangeScreen(
+    BuildContext context,
+  ) => const QuantumVulnerableKeyExchangeScreen();
+  static Widget _buildQuantumVulnerableSignatureScreen(BuildContext context) =>
+      const QuantumVulnerableSignatureScreen();
+  static Widget _buildQuantumDowngradeNegotiationScreen(BuildContext context) =>
+      const QuantumDowngradeNegotiationScreen();
   static Widget _buildDeveloperBackdoorScreen(BuildContext context) =>
       const DeveloperBackdoorScreen();
   static Widget _buildUsernameEnumerationScreen(BuildContext context) =>
@@ -639,6 +680,9 @@ class ModuleRouter {
   static Widget _buildBiometricAuthorizationNotBoundScreen(
     BuildContext context,
   ) => const BiometricAuthorizationNotBoundScreen();
+  static Widget _buildCredentialProviderHardwareKeyRelayScreen(
+    BuildContext context,
+  ) => const CredentialProviderHardwareKeyRelayScreen();
   static Widget _buildCredentialProviderReleaseAuthorizationScreen(
     BuildContext context,
   ) => const CredentialProviderReleaseAuthorizationScreen();
@@ -947,6 +991,8 @@ class ModuleRouter {
   ) => const InsecureOndeviceModelStorageScreen();
   static Widget _buildInsecureOutputHandlingScreen(BuildContext context) =>
       const InsecureOutputHandlingScreen();
+  static Widget _buildModelEndpointOverrideHijackScreen(BuildContext context) =>
+      const ModelEndpointOverrideHijackScreen();
   static Widget _buildOndeviceModelExtractionScreen(BuildContext context) =>
       const OndeviceModelExtractionScreen();
   static Widget _buildPromptInjectionIndirectScreen(BuildContext context) =>
@@ -978,18 +1024,35 @@ class ModuleRouter {
       const McpOpenUrlArbitraryIntentScreen();
   static Widget _buildMcpToolPoisoningScreen(BuildContext context) =>
       const McpToolPoisoningScreen();
+  static Widget _buildAccessibilityServiceDataExfiltrationScreen(
+    BuildContext context,
+  ) => const AccessibilityServiceDataExfiltrationScreen();
   static Widget _buildAiOutputToIntentUrlScreen(BuildContext context) =>
       const AiOutputToIntentUrlScreen();
+  static Widget _buildExposedAppIntentExcessiveAgencyScreen(
+    BuildContext context,
+  ) => const ExposedAppIntentExcessiveAgencyScreen();
   static Widget _buildUntrustedMobileInputToLlmScreen(BuildContext context) =>
       const UntrustedMobileInputToLlmScreen();
   static Widget _buildAccessibilityTreePromptInjectionScreen(
     BuildContext context,
   ) => const AccessibilityTreePromptInjectionScreen();
+  static Widget _buildAgentHostSideCommandInjectionScreen(
+    BuildContext context,
+  ) => const AgentHostSideCommandInjectionScreen();
+  static Widget _buildAgentPermissionTransitiveExposureScreen(
+    BuildContext context,
+  ) => const AgentPermissionTransitiveExposureScreen();
   static Widget _buildAiOutputCommandToolInjectionScreen(
     BuildContext context,
   ) => const AiOutputCommandToolInjectionScreen();
   static Widget _buildAiOutputToWebviewXssScreen(BuildContext context) =>
       const AiOutputToWebviewXssScreen();
+  static Widget _buildAppIntentOutOfBandControlPathScreen(
+    BuildContext context,
+  ) => const AppIntentOutOfBandControlPathScreen();
+  static Widget _buildGuiAgentScreenshotToctouScreen(BuildContext context) =>
+      const GuiAgentScreenshotToctouScreen();
   static Widget _buildWebviewSafeBrowsingDisabledScreen(BuildContext context) =>
       const WebviewSafeBrowsingDisabledScreen();
   static Widget _buildEmbeddedMiniappSecretExposureScreen(
@@ -1014,6 +1077,8 @@ class ModuleRouter {
   static Widget _buildJsBridgeExposesPrivilegedApiScreen(
     BuildContext context,
   ) => const JsBridgeExposesPrivilegedApiScreen();
+  static Widget _buildNfcTagDispatchForgeryScreen(BuildContext context) =>
+      const NfcTagDispatchForgeryScreen();
   static Widget _buildProviderMetadataToFilesystemTraversalScreen(
     BuildContext context,
   ) => const ProviderMetadataToFilesystemTraversalScreen();

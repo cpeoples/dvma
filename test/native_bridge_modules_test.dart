@@ -7,6 +7,7 @@ import 'package:dvma/modules/native_bridge/qr_nfc_to_privileged_action/scan_acti
 import 'package:dvma/modules/native_bridge/exported_broadcast_receiver_spoof/broadcast_bus.dart';
 import 'package:dvma/modules/native_bridge/webview_origin_confusion_ipc/webview_ipc_dispatcher.dart';
 import 'package:dvma/modules/native_bridge/webview_js_injection_ssl_bypass/webview_loader.dart';
+import 'package:dvma/modules/native_bridge/nfc_tag_dispatch_forgery/nfc_tag_dispatch_handler.dart';
 
 /// Regression suite for the Native / WebView Bridge training modules. Each test
 /// asserts the *insecure* behavior is still present (so an accidental "fix"
@@ -334,6 +335,41 @@ void main() {
       expect(secure.exfiltratedToken, isNull);
       expect(secure.tokenStolen, isFalse);
       expect(secure.blockReason, isNotNull);
+    });
+  });
+
+  group('nfc_tag_dispatch_forgery', () {
+    test('software-forged dispatch enters tap-to-pay; secure needs real tap', () async {
+      final handler = NfcTagDispatchHandler();
+
+      // VULN: a forged delivery (no physical tap) enters the password-free
+      // payment flow and charges under the cap.
+      final vuln = await handler.onTagDispatchInsecure(
+        origin: DispatchOrigin.softwareForged,
+        amountCents: 4999,
+        passwordFree: true,
+      );
+      expect(vuln.entered, isTrue);
+      expect(vuln.chargeCents, 4999);
+
+      // SECURE: the same forged delivery is refused (not bound to a real tap).
+      final secure = await handler.onTagDispatchSecure(
+        origin: DispatchOrigin.softwareForged,
+        amountCents: 4999,
+        passwordFree: true,
+      );
+      expect(secure.entered, isFalse);
+      expect(secure.chargeCents, 0);
+    });
+
+    test('a genuine physical tap still completes on the secure path', () async {
+      final handler = NfcTagDispatchHandler();
+      final secure = await handler.onTagDispatchSecure(
+        origin: DispatchOrigin.physicalTap,
+        amountCents: 4999,
+        passwordFree: true,
+      );
+      expect(secure.entered, isTrue);
     });
   });
 }

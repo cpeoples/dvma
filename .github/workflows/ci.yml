@@ -82,9 +82,9 @@ jobs:
       - name: Regenerate registry & router (must be in sync with the YAML)
         run: |
           dart run tool/generate.dart
-          if ! git diff --quiet -- lib/vulnerability_registry.dart lib/core/module_router.dart automation/vuln_manifest.json; then
+          if ! git diff --quiet -- lib/vulnerability_registry.dart lib/core/module_router.dart automation/vuln_manifest.json README.md; then
             echo "::error::Generated files are out of date. Run 'dart run tool/generate.dart' (or 'make generate') and commit the result."
-            git --no-pager diff -- lib/vulnerability_registry.dart lib/core/module_router.dart automation/vuln_manifest.json
+            git --no-pager diff -- lib/vulnerability_registry.dart lib/core/module_router.dart automation/vuln_manifest.json README.md
             exit 1
           fi
 
@@ -104,6 +104,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Enable KVM
         run: |
@@ -151,6 +153,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -209,6 +213,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -253,6 +259,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
@@ -267,6 +275,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Build liboqs xcframework (from submodule)
+        run: ios/scripts/build_liboqs.sh
 
       - name: Prepare iOS build (pods + Flutter artifacts)
         run: flutter build ios --simulator --debug
@@ -290,6 +301,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
@@ -304,6 +317,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Build liboqs xcframework (from submodule)
+        run: ios/scripts/build_liboqs.sh
 
       - name: Boot simulator
         run: xcrun simctl boot "iPhone 15" || true
@@ -319,6 +335,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
@@ -333,6 +351,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Build liboqs xcframework (from submodule)
+        run: ios/scripts/build_liboqs.sh
 
       - name: Build iOS release (no code signing)
         run: flutter build ios --release --no-codesign

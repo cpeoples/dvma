@@ -138,3 +138,65 @@ scp -r mobile@<device-ip>:"'$C/Documents/dvma-artifacts'" ./ios-artifacts
 > just `simctl`, no device, backup, or jailbreak. See the
 > [Automation](/getting-started/automation/) guide for the real-vs-simulated
 > tiers.
+
+<br/>
+
+### PQC modules: pull the quantum evidence
+
+The `quantum` category records both the classical (vulnerable) and the secure
+PQC results to the same `Documents/dvma-artifacts/` sink, so the full proof is
+in the container file regardless of os_log rotation:
+
+| Artifact kind | Written by |
+| --- | --- |
+| `classical-ecdh`, `classical-rsa-sig`, `harvest-now-blob`, `pqc-downgrade` | the **Vulnerable** button of each quantum module |
+| `pqc-mlkem768`, `pqc-mldsa65`, `pqc-mlkem768-keywrap`, `pqc-mlkem768-failclosed` | the **Secure (liboqs)** button |
+| `pqc-mlkem768-cryptokit`, `pqc-mldsa65-cryptokit` | the **OS-native (CryptoKit, iOS 26+)** button |
+
+A real on-device run confirmed liboqs ML-KEM-768 (`agree=true`, public key 1184
+bytes) and ML-DSA-65 (public key 1952 bytes) executing in the Runner Mach-O,
+pulled from a jailbroken device's app container over SSH as above. The
+`*-cryptokit` artifacts need an **iOS 26+ simulator or device** (the CryptoKit
+`MLKEM768`/`MLDSA65` types are gated on `@available(iOS 26, *)`); on anything
+older the OS-native button is absent and only the liboqs artifacts are written.
+
+> **os_log caveat.** The native PQC findings log via `os.Logger` (unified log),
+> which **`idevicesyslog` does not capture** on modern iOS, and `log collect`
+> from an *attached* device needs root. Prefer the durable `dvma-artifacts`
+> files, or read the unified log on-device as root:
+> `ssh mobile@<device-ip> 'echo <pw> | sudo -S log show --last 15m --predicate "eventMessage CONTAINS \"DVMA-EVIDENCE\"" --style compact'`
+> (rootless Dopamine: `mobile` + `sudo`). On the active buffer the finding may
+> sit in the newest `/var/db/diagnostics/Persist/*.tracev3`; its `privacy:
+> .public` strings are greppable with `strings -a`.
+
+### Simulator GUI: renamed to "Device Hub" in Xcode 27
+
+The simulator **viewer app was renamed** in Xcode 27. If `open -a Simulator`
+fails and you cannot find `Simulator.app`, the install is almost certainly fine;
+the app moved:
+
+| | Xcode ≤ 26 | Xcode 27+ |
+| --- | --- | --- |
+| App name | `Simulator.app` | **`Device Hub.app`** (on-disk `DeviceHub.app`) |
+| Location | `Xcode.app/Contents/Developer/Applications/` | `Xcode.app/Contents/Applications/` |
+| Bundle id | `com.apple.iphonesimulator` | **`com.apple.dt.Devices`** |
+| Menu-bar title | "Simulator" | **"Device Hub"** |
+
+So on Xcode 27+ the old lookups all come up empty even on a healthy install:
+`open -a Simulator`, `find … -name Simulator.app`, and
+`open -b com.apple.iphonesimulator` (which prints
+`LSCopyApplicationURLsForBundleIdentifier() failed`). This is **not** a broken
+or incomplete Xcode; do not reinstall/repair over it. Launch the viewer with
+any of:
+
+- Xcode menu **Xcode ▸ Open Developer Tool ▸ Device Hub**
+- `open -a "Device Hub"` or `open -b com.apple.dt.Devices`
+- `open "$(xcode-select -p)/../Applications/DeviceHub.app"`
+
+The headless runtime (`simctl`) is **independent of the viewer** and works with
+or without any window: `install`, `launch`, `openurl dvma://module/<id>`,
+`io <udid> screenshot`, and `spawn <udid> log show …`. Drive and verify modules
+headlessly, or run the XCUITest walk (`xcodebuild test`), which taps every
+action programmatically with no window. Simulator **runtimes** (the OS images)
+also download separately from the viewer; having runtimes installed does not
+imply the GUI is present, and vice versa.

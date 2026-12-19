@@ -43,6 +43,20 @@ class _HardcodedKeysIvsScreenState extends State<HardcodedKeysIvsScreen> {
           'Encrypting the same plaintext twice yields $twice '
           '-> identical=$identical (IV reuse in CBC).',
     );
+
+    // Also persist the hardcoded RSA PRIVATE key at rest. This is the CRITICAL
+    // case (CWE-321): a bundled private key an attacker can extract to decrypt
+    // AND forge signatures forever. Writing the raw PEM to the pullable artifact
+    // means a forensic data-at-rest scan recovers a private_key_pem block and
+    // grades it CRITICAL: the same outcome as a real app that persists a
+    // shipped private key to its container.
+    DvmaEvidence.record(
+      HardcodedKeysIvsScreen.vulnId,
+      'private-key',
+      'hardcoded RSA private key extracted from the binary and persisted at '
+          'rest (CWE-321, CRITICAL: decrypts and forges forever):\n'
+          '${HardcodedCrypto.hardcodedPrivateKeyPem}',
+    );
   }
 
   @override
@@ -70,6 +84,10 @@ class _HardcodedKeysIvsScreenState extends State<HardcodedKeysIvsScreen> {
           value:
               'key = ${HardcodedCrypto.key.base16}\n'
               'iv  = ${HardcodedCrypto.staticIv.base16}',
+        ),
+        const EvidencePanel(
+          label: 'hardcoded RSA private key (CRITICAL)',
+          value: HardcodedCrypto.hardcodedPrivateKeyPem,
         ),
         if (_once != null) EvidencePanel(label: 'ciphertext #1', value: _once!),
         if (_twice != null)

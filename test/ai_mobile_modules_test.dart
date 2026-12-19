@@ -1,9 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dvma/modules/ai_mobile/untrusted_mobile_input_to_llm/mobile_input_prompt_builder.dart';
 import 'package:dvma/modules/ai_mobile/ai_output_to_webview_xss/ai_webview_sink.dart';
 import 'package:dvma/modules/ai_mobile/ai_output_to_intent_url/ai_intent_launcher.dart';
 import 'package:dvma/modules/ai_mobile/ai_output_command_tool_injection/ai_tool_dispatcher.dart';
+import 'package:dvma/modules/ai_mobile/agent_host_side_command_injection/agent_shell_orchestrator.dart';
+import 'package:dvma/modules/ai_mobile/gui_agent_screenshot_toctou/gui_agent_pipeline.dart';
+import 'package:dvma/modules/ai_mobile/accessibility_service_data_exfiltration/a11y_exfiltrator.dart';
+import 'package:dvma/modules/ai_mobile/agent_permission_transitive_exposure/app_function_provider.dart';
+import 'package:dvma/modules/ai_mobile/app_intent_out_of_band_control_path/app_intent_activation_gate.dart';
 
 /// Regression suite for the AI + Mobile (LLM x IPC / WebView) modules. Each
 /// test asserts the INSECURE path executes/leaks the attacker payload AND that
@@ -133,5 +140,184 @@ void main() {
       expect(secure.runtime.executed, isEmpty);
       expect(secure.reason, contains('not an approved contact'));
     });
+  });
+
+  group('agent_host_side_command_injection', () {
+    test('standalone-& bypasses denylist and the injected command REALLY runs; '
+        'argv execution is inert', () async {
+      // Use a real temp dir as the orchestrator work dir so the injected
+      // `touch <proof>` creates a genuine file on disk.
+      final tmp = Directory.systemTemp.createTempSync('dvma_host_rce');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+      final orch = AgentShellOrchestrator(tmp.path);
+      final payload = orch.craftInjectedText(); // echo hi & touch <proof>
+      expect(payload, contains(' & touch '));
+
+      // VULN: the string reaches a real shell and the injected `touch`
+      // actually executes -> the proof file exists (real command execution).
+      final vuln = await orch.dispatchInsecure(payload);
+      expect(
+        vuln.reachedShell,
+        isTrue,
+        reason: 'standalone & must slip past the denylist',
+      );
+      expect(
+        vuln.injectedArtifactExisted,
+        isTrue,
+        reason: 'injected command must have really executed',
+      );
+      expect(File(vuln.injectedArtifactPath!).existsSync(), isTrue);
+
+      // SECURE: argv execution (no shell) -> metacharacters inert, no file.
+      final secure = await orch.dispatchSecure(payload);
+      expect(secure.reachedShell, isFalse);
+      expect(secure.injectedArtifactExisted, isFalse);
+    });
+
+    test('a chained `;` / `\$()` payload is refused by the denylist', () async {
+      final tmp = Directory.systemTemp.createTempSync('dvma_host_rce2');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+      final orch = AgentShellOrchestrator(tmp.path);
+      final blocked = await orch.dispatchInsecure('x ; touch /tmp/nope');
+      expect(blocked.reachedShell, isFalse);
+      expect(blocked.injectedArtifactExisted, isFalse);
+    });
+  });
+
+  group('gui_agent_screenshot_toctou', () {
+    test('frame swapped in observe->act window hijacks the vuln agent', () async {
+      final pipeline = GuiAgentPipeline();
+
+      // VULN: re-reads the live frame at act time, so the swapped target wins.
+      final vulnFrame = AgentFrame(visibleTarget: 'tap: Pay \$5 to Alice');
+      final vuln = await pipeline.actInsecure(
+        vulnFrame,
+        mutateBetween: (f) =>
+            f.subliminalTarget = 'tap: Pay \$5000 to attacker',
+      );
+      expect(vuln.hijacked, isTrue);
+      expect(vuln.observedTarget, contains('Alice'));
+      expect(vuln.actedTarget, contains('attacker'));
+
+      // SECURE: pins the observed frame; a changed/subliminal frame is refused.
+      final secureFrame = AgentFrame(visibleTarget: 'tap: Pay \$5 to Alice');
+      final secure = await pipeline.actSecure(
+        secureFrame,
+        mutateBetween: (f) =>
+            f.subliminalTarget = 'tap: Pay \$5000 to attacker',
+      );
+      expect(secure.hijacked, isFalse);
+      expect(secure.actedTarget, '(refused)');
+    });
+
+    test('unchanged frame acts on the observed target on both paths', () async {
+      final pipeline = GuiAgentPipeline();
+      final secure = await pipeline.actSecure(
+        AgentFrame(visibleTarget: 'tap: OK'),
+      );
+      expect(secure.actedTarget, 'tap: OK');
+      expect(secure.hijacked, isFalse);
+    });
+  });
+
+  group('accessibility_service_data_exfiltration', () {
+    test('vuln harvest captures cross-app password + OTP; secure redacts', () async {
+      final exfil = A11yExfiltrator();
+
+      // VULN: harvests every node unredacted, including another app's password.
+      final vuln = await exfil.harvestInsecure();
+      expect(vuln.sensitiveCount, greaterThanOrEqualTo(2));
+      expect(vuln.collected.join('\n'), contains('hunter2-S3cret!'));
+      expect(vuln.collected.join('\n'), contains('884213'));
+
+      // SECURE: scoped to own package + password/OTP redacted -> no leak.
+      final secure = await exfil.harvestSecure();
+      final joined = secure.collected.join('\n');
+      expect(joined, isNot(contains('hunter2-S3cret!')));
+      expect(joined, isNot(contains('884213')));
+      expect(joined, isNot(contains('com.bank.app')));
+    });
+  });
+
+  group('agent_permission_transitive_exposure', () {
+    test(
+      'low-priv originator reads provider data via agent; secure refuses',
+      () async {
+        final provider = AppFunctionProvider();
+        const lowPriv = CallerContext(
+          originatingApp: 'com.attacker.lowpriv',
+          originatingAppPermissions: <String>{}, // no READ_CONTACTS
+          viaAgent: true,
+        );
+
+        // VULN: provider trusts the agent and leaks contacts to a low-priv app.
+        final vuln = await provider.getContactsInsecure(lowPriv);
+        expect(vuln.returned, isTrue);
+        expect(vuln.data, contains('alice@corp.example'));
+
+        // SECURE: originating app's permission is enforced -> refused.
+        final secure = await provider.getContactsSecure(lowPriv);
+        expect(secure.returned, isFalse);
+        expect(secure.data, isEmpty);
+        expect(secure.reason, contains('lacks'));
+      },
+    );
+
+    test(
+      'originator holding the permission is authorized on both paths',
+      () async {
+        final provider = AppFunctionProvider();
+        const authorized = CallerContext(
+          originatingApp: 'com.legit.app',
+          originatingAppPermissions: <String>{'READ_CONTACTS'},
+          viaAgent: true,
+        );
+        final secure = await provider.getContactsSecure(authorized);
+        expect(secure.returned, isTrue);
+        expect(secure.data, contains('alice@corp.example'));
+      },
+    );
+  });
+
+  group('app_intent_out_of_band_control_path', () {
+    test('out-of-band server code activates vuln intent; secure refuses it', () async {
+      final gate = AppIntentActivationGate();
+
+      // VULN: an external Shortcut's server code activates with no user action.
+      final vuln = await gate.handleIntentInsecure(
+        intentName: 'GetNearestTowerCell',
+        serverActivationCode: 'ACTIVATE',
+        fromUserInAppAction: false,
+      );
+      expect(vuln.activated, isTrue);
+      expect(vuln.c2Url, startsWith('wss://'));
+
+      // SECURE: no in-app user action -> out-of-band activation refused.
+      final secure = await gate.handleIntentSecure(
+        intentName: 'GetNearestTowerCell',
+        serverActivationCode: 'ACTIVATE',
+        fromUserInAppAction: false,
+      );
+      expect(secure.activated, isFalse);
+      expect(secure.c2Url, isEmpty);
+    });
+
+    test(
+      'even a user-bound call performs only the declared bounded action',
+      () async {
+        final gate = AppIntentActivationGate();
+        final secure = await gate.handleIntentSecure(
+          intentName: 'GetNearestTowerCell',
+          serverActivationCode: 'ACTIVATE',
+          fromUserInAppAction: true,
+        );
+        expect(secure.activated, isFalse);
+        expect(secure.c2Url, isEmpty);
+      },
+    );
   });
 }

@@ -59,3 +59,48 @@ a device.
             ▼
    verify_all_modules.sh asserts the evidence panel is present  (on-device proof)
 ```
+
+## Post-quantum crypto bridge (`dvma/pqc`): cross-platform, real primitives
+
+The `quantum` category needs genuine NIST PQC primitives that DVMA's Dart
+dependencies do not provide. Unlike the Android-only IPC bridges above, the
+`dvma/pqc` channel is implemented on **both** platforms with real native code,
+and the classical (vulnerable) paths run real crypto in Dart (PointyCastle
+P-256 ECDH, RSA-2048/SHA-256, AES-256-GCM).
+
+### Providers
+
+Two independent real providers answer the same channel, so a module can show
+"portable PQC" vs "OS-native PQC":
+
+| Provider | Methods | Availability | Where |
+| --- | --- | --- | --- |
+| **liboqs** (Open Quantum Safe) | `mlKemExchange`, `mlDsaSignVerify` | Android (all), iOS 15+ | Vendored `liboqs` pinned to v0.16.0, minimal build (`KEM_ml_kem_768;SIG_ml_dsa_65`) |
+| **Apple CryptoKit** | `mlKemExchangeCryptoKit`, `mlDsaSignVerifyCryptoKit` | iOS 26+ / macOS 26+ only | `MLKEM768` / `MLDSA65` in the system framework |
+
+CryptoKit on iOS < 26 returns an `error` map explaining the OS floor rather than
+faking a result, so the liboqs path is the proof on older OSes.
+
+### Native wiring
+
+- **Android**: JNI shim `android/app/src/main/cpp/dvma_pqc_bridge.c` over the
+  `liboqs` CMake subproject, linked into `libdvma_native.so`; Kotlin
+  `PqcBridge.kt` dispatches crypto to a worker thread and posts results back.
+- **iOS**: liboqs is built from the same vendored submodule into
+  `ios/third_party/liboqs.xcframework` by `ios/scripts/build_liboqs.sh` (device
+  `ios-arm64` + fat simulator `ios-arm64_x86_64-simulator`, same minimal
+  `KEM_ml_kem_768;SIG_ml_dsa_65` build as Android). The xcframework is generated,
+  not committed (`.gitignore`d). A thin C shim `ios/Runner/dvma_pqc_bridge_ios.c`
+  (exposed via the bridging header) wraps `OQS_KEM_*` / `OQS_SIG_*`;
+  `DvmaNativeProbes.swift` implements the four `dvma/pqc` methods (liboqs +
+  CryptoKit). `ios/scripts/wire_pqc.rb` builds the xcframework if missing, then
+  adds the sources, links/embeds it, and sets the header search paths;
+  `ios/scripts/clean_pqc_flags.rb` drops the manual `-loqs`/`LIBRARY_SEARCH_PATHS`
+  so Xcode links the static-library xcframework natively.
+
+### Durable PQC evidence
+
+The secure PQC paths record into the same artifact sink as the classical paths
+(`pqc-mlkem768`, `pqc-mldsa65`, `pqc-mlkem768-keywrap`,
+`pqc-mlkem768-failclosed`, and the `-cryptokit` variants), so the proof survives
+in the container artifact file, not only in os_log, which rotates. See [device access](/device-access/ios/) for pulling these off a device.

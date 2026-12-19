@@ -23,6 +23,12 @@
 // which the appium-flutter-driver cannot do; those steps are skipped under
 // DVMA_DRIVER=flutter and fully active under DVMA_DRIVER=native (XCUITest /
 // UiAutomator2). Run the iOS walk with DVMA_DRIVER=native for full fidelity.
+//
+// This walk exercises credential_provider_hardware_key_relay through its in-app
+// model, so it never sets a device lock. If you change it to drive the real
+// exported CredentialRelayActivity, replicate the lab-PIN set/clear-plus-trap
+// lifecycle from automation/scripts/verify_all_modules.sh so no lock state is
+// left on the device (see docs/architecture/real-artifact-guarantee.md).
 
 import { expect } from '@wdio/globals';
 import {

@@ -19,16 +19,21 @@ class InsecureStorage {
   static const String tokenKey = 'auth_token';
   static const String ssnKey = 'user_ssn';
   static const String cardKey = 'credit_card';
+  static const String paymentFixturesKey = 'payment_fixtures';
 
   /// Persists sensitive values as cleartext. No encryption, no protection.
   Future<void> saveSensitive({
     required String token,
     required String ssn,
     required String creditCard,
+    String? paymentFixtures,
   }) async {
     await _prefs.setString(tokenKey, token);
     await _prefs.setString(ssnKey, ssn);
     await _prefs.setString(cardKey, creditCard);
+    if (paymentFixtures != null) {
+      await _prefs.setString(paymentFixturesKey, paymentFixtures);
+    }
   }
 
   /// Returns the raw stored map (as it sits on disk, in cleartext).
@@ -36,5 +41,6 @@ class InsecureStorage {
     tokenKey: _prefs.getString(tokenKey),
     ssnKey: _prefs.getString(ssnKey),
     cardKey: _prefs.getString(cardKey),
+    paymentFixturesKey: _prefs.getString(paymentFixturesKey),
   };
 }

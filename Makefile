@@ -38,7 +38,7 @@ analyze:
 	flutter analyze
 
 drift: generate
-	@git diff --exit-code -- lib/vulnerability_registry.dart lib/core/module_router.dart automation/vuln_manifest.json \
+	@git diff --exit-code -- lib/vulnerability_registry.dart lib/core/module_router.dart automation/vuln_manifest.json README.md \
 		|| { echo "Generated files are out of date. Run 'make generate' and commit the result."; exit 1; }
 
 appid:

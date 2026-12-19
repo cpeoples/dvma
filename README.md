@@ -16,7 +16,7 @@
   <a href="https://flutter.dev" target="_blank" rel="noopener"><img src="https://img.shields.io/badge/Flutter-3.47-blue?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" /></a>&nbsp;
   <a href="https://developer.android.com" target="_blank" rel="noopener"><img src="https://img.shields.io/badge/Android-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Android" /></a>&nbsp;
   <a href="https://developer.apple.com/ios/" target="_blank" rel="noopener"><img src="https://img.shields.io/badge/iOS-000000?style=flat-square&logo=apple&logoColor=white" alt="iOS" /></a>&nbsp;
-  <a href="config/registry/categories" target="_blank" rel="noopener"><img src="https://img.shields.io/badge/Modules-218-blue?style=flat-square&logo=flutter&logoColor=white" alt="Vulnerable modules" /></a>&nbsp;
+  <a href="config/registry/categories" target="_blank" rel="noopener"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcpeoples%2Fdvma%2Fmain%2Fautomation%2Fvuln_manifest.json&query=%24.count&label=Modules&color=blue&style=flat-square&logo=flutter&logoColor=white" alt="Vulnerable modules" /></a>&nbsp;
   <a href="https://mas.owasp.org/MASVS/" target="_blank" rel="noopener"><img src="https://img.shields.io/badge/OWASP-MASVS%20%2F%20MASTG-000000?style=flat-square&logo=owasp&logoColor=white" alt="OWASP MASVS/MASTG" /></a>&nbsp;
   <a href="https://owasp.org/www-project-mobile-top-10/" target="_blank" rel="noopener"><img src="https://img.shields.io/badge/OWASP-Mobile%20Top%2010-000000?style=flat-square&logo=owasp&logoColor=white" alt="OWASP Mobile Top 10" /></a>&nbsp;
   <a href="https://cwe.mitre.org/" target="_blank" rel="noopener"><img src="https://img.shields.io/badge/Mapped-CWE-8a2be2?style=flat-square" alt="CWE-mapped" /></a>&nbsp;
@@ -33,7 +33,7 @@
 > only where you are authorized to do so. (Same convention as DVIA / DVWA /
 > DVAC.)
 
-DVMA ships **218 intentionally-vulnerable modules** organized by OWASP MASVS
+DVMA ships **231 intentionally-vulnerable modules** organized by OWASP MASVS
 category, each mapped to the **OWASP Mobile Top 10 (2024)**, **MASVS/MASTG**,
 and **CWE**, plus a novel **AI/ML assistant**, **agentic AI**, and an
 **AI × mobile** (LLM-meets-IPC/WebView) module set mapped to the **OWASP Top 10
@@ -56,7 +56,7 @@ set up? Clone, enable every module with the `dev` flavor, and run on a booted
 emulator/simulator or a connected device:
 
 ```sh
-git clone https://github.com/cpeoples/dvma.git && cd dvma
+git clone --recursive https://github.com/cpeoples/dvma.git && cd dvma
 flutter pub get
 flutter run --dart-define-from-file=config/flavors/dev.json
 ```
@@ -81,7 +81,7 @@ automation/scripts/appium_run_ios.sh
 First run needs Appium 2 and its drivers installed (a one-time
 `npm i -g appium` + `appium driver install`), and the harness environment
 variables are documented in
-**[automation/README.md](automation/README.md#install)** — the full setup and
+**[automation/README.md](automation/README.md#install)** for the full setup and
 run reference for the Appium / Espresso / XCUITest suites.
 
 That's the whole loop. For depth, device setup, build flavors, adding modules,

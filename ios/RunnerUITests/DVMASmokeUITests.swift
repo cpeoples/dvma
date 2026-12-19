@@ -29,6 +29,10 @@ final class DVMASmokeUITests: XCTestCase {
         let app = DVMAApp.make()
         app.launch()
 
+        // First launch on a device raises system permission alerts (e.g. local
+        // network) that sit on top of the app; clear them before asserting home.
+        DVMASystemAlerts.dismiss()
+
         // The intentionally-vulnerable disclaimer banner marks a booted home.
         let banner = DVMAQuery.element(in: app, identifier: disclaimerBannerId)
         XCTAssertTrue(
@@ -146,6 +150,39 @@ enum DVMAApp {
             return XCUIApplication(bundleIdentifier: bundleId)
         }
         return XCUIApplication()
+    }
+}
+
+/// Dismisses the first-launch system permission alerts (e.g. "Allow 'Dvma' to
+/// find devices on local networks?") that Flutter's debug/profile engine raises
+/// on a physical device. Such a Springboard alert sits ON TOP of the app and
+/// swallows taps, so `waitForExistence` for the home banner times out behind it
+/// which is exactly why the walk failed on device. We tap the common accept
+/// button directly on the Springboard process (an `addUIInterruptionMonitor`
+/// only fires when the test next interacts with the app, which is too late when
+/// the very first wait is what blocks). Best-effort and bounded.
+enum DVMASystemAlerts {
+    private static let acceptLabels = ["Allow", "OK", "Continue", "Allow Once",
+                                       "Allow While Using App", "Yes"]
+
+    @discardableResult
+    static func dismiss(rounds: Int = 3) -> Int {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        var taps = 0
+        for _ in 0..<max(1, rounds) {
+            var tappedThisRound = false
+            for label in acceptLabels {
+                let button = springboard.buttons[label]
+                if button.waitForExistence(timeout: 2) && button.isHittable {
+                    button.tap()
+                    taps += 1
+                    tappedThisRound = true
+                    break
+                }
+            }
+            if !tappedThisRound { break }
+        }
+        return taps
     }
 }
 

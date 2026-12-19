@@ -58,6 +58,13 @@ class DvmaTestIds {
   /// The id is derived from the button [label] so it stays stable and readable.
   static String demoAction(String label) => 'demo_action_${_slug(label)}';
 
+  /// An app-bar control that is NOT a vulnerable demo action (e.g. the AI
+  /// modules' "set your OpenRouter key" dialog opener). Deliberately NOT a
+  /// `demo_action_*` id: the automated module walk taps every `demo_action_*`,
+  /// so an app-bar settings control must use this distinct namespace to stay
+  /// reachable by a human (and targeted tests) without the walk triggering it.
+  static String appBarAction(String label) => 'appbar_action_${_slug(label)}';
+
   /// A labeled evidence panel; [label] is slugified.
   static String evidence(String label) => 'evidence_${_slug(label)}';
 

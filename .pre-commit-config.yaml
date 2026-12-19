@@ -36,6 +36,14 @@ repos:
       - id: check-json
         exclude: '(^|/)build/|(^|/)\.hugo/(public|resources)/'
       - id: detect-private-key
+        # DVMA intentionally ships fake, self-labeled private keys as training
+        # fixtures (see .gitleaks.toml). Allowlist only those exact files; a real
+        # private key anywhere else still fails.
+        exclude: |
+          (?x)^(
+            lib/modules/crypto/hardcoded_keys_ivs/hardcoded_crypto\.dart|
+            lib/modules/supply_chain/insecure_firebase_cloud_config/firebase_cloud_config\.dart
+          )$
       - id: check-case-conflict
       - id: check-executables-have-shebangs
 

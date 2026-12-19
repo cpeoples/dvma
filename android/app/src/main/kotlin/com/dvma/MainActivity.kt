@@ -36,6 +36,7 @@ class MainActivity : FlutterActivity() {
         NativeMediaProbe().register(flutterEngine)
         NativeProximityProbe().register(flutterEngine)
         NativeCallMediaProbe().register(flutterEngine)
+        PqcBridge().register(flutterEngine)
     }
 
     /**

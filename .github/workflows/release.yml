@@ -25,6 +25,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Check Flutter version matches .tool-versions
         run: |
@@ -126,6 +128,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Check for Apple signing secrets
         id: gate
@@ -150,6 +154,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Build liboqs xcframework (from submodule)
+        run: ios/scripts/build_liboqs.sh
 
       - name: Import signing certificate into a temp keychain
         if: steps.gate.outputs.have_secrets == 'true'
@@ -233,6 +240,57 @@ jobs:
             && zip -qr "dvma-${version}-unsigned.ipa" Payload \
             && rm -rf Payload )
           echo "Packaged unsigned IPA: build/ios/ipa/dvma-${version}-unsigned.ipa"
+
+      - name: Build gadget-embedded IPA (Frida gadget for on-device instrumentation)
+        # Produces dvma-<ver>-frida.ipa: the base IPA with FridaGadget.dylib
+        # embedded + an LC_LOAD_DYLIB load command, re-signed via node-applesign.
+        # This is the iOS analog to the Android test APK: a dedicated, dynamic-
+        # analysis-ready artifact a researcher sideloads to attach Frida WITHOUT
+        # jailbreaking the device. Best-effort: if no base IPA exists the step
+        # no-ops so it never fails the release.
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' pubspec.yaml)
+          # Pick whichever base IPA this run produced (signed preferred).
+          base=""
+          if [ -f "build/ios/ipa/dvma-${version}.ipa" ]; then
+            base="build/ios/ipa/dvma-${version}.ipa"
+          elif [ -f "build/ios/ipa/dvma-${version}-unsigned.ipa" ]; then
+            base="build/ios/ipa/dvma-${version}-unsigned.ipa"
+          fi
+          if [ -z "$base" ]; then
+            echo "::warning::no base IPA found; skipping gadget-embedded IPA."
+            exit 0
+          fi
+          # Pinned Frida gadget (iOS, arm64). FRIDA_GADGET_VERSION is a repo/env
+          # var so the pin is bumped in one place; defaults keep CI reproducible.
+          FRIDA_GADGET_VERSION="${FRIDA_GADGET_VERSION:-17.2.17}"
+          gadget_url="https://github.com/frida/frida/releases/download/${FRIDA_GADGET_VERSION}/frida-gadget-${FRIDA_GADGET_VERSION}-ios-universal.dylib.gz"
+          echo "Fetching Frida gadget ${FRIDA_GADGET_VERSION}"
+          curl -fsSL "$gadget_url" -o FridaGadget.dylib.gz
+          gunzip -f FridaGadget.dylib.gz
+          npm install -g node-applesign
+          out="build/ios/ipa/dvma-${version}-frida.ipa"
+          if [ "${{ steps.gate.outputs.have_secrets }}" = "true" ]; then
+            # Re-sign with the identity already imported into build.keychain by
+            # the "Import signing certificate" step (discovered, not hardcoded).
+            identity=$(security find-identity -v -p codesigning build.keychain \
+              | sed -n 's/.*"\(.*\)"$/\1/p' | head -1)
+            if [ -z "$identity" ]; then
+              echo "::warning::no codesigning identity in keychain; frida IPA skipped."
+              exit 0
+            fi
+            applesign -i "$identity" -c FridaGadget.dylib -o "$out" "$base"
+          else
+            # No Apple secrets: inject the gadget and ad-hoc/pseudo-sign so the
+            # artifact is complete; the researcher re-signs for their device.
+            applesign -c FridaGadget.dylib -o "$out" "$base" || {
+              echo "::warning::applesign without identity failed; frida IPA skipped."
+              exit 0
+            }
+          fi
+          rm -f FridaGadget.dylib
+          echo "Gadget-embedded IPA: $out"
 
       - name: Clean up keychain
         if: always() && steps.gate.outputs.have_secrets == 'true'

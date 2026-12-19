@@ -97,6 +97,14 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- exposed_app_intent_excessive_agency: declares the App Actions
+                 <capability> + App Shortcut (res/xml/shortcuts.xml) so the
+                 Google Assistant / Gemini agent layer can ENUMERATE and fulfil
+                 the privileged send action, the real Android analogue of iOS
+                 App Intents / Siri. Must live on the LAUNCHER activity. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
@@ -148,6 +156,71 @@
             android:exported="true"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- exposed_app_intent_excessive_agency (ASI03/LLM06, CWE-862/CWE-926):
+             an exported Activity filtered on a public action string that models
+             the OS agentic surface (Android App Actions / App Shortcuts; iOS
+             App Intents / Siri). It performs a state-changing "send the
+             assistant's draft" action with NO caller check and NO user
+             confirmation, so any app, an AI agent, or
+             `adb shell am start -a com.dvma.action.AI_ASSIST ...` can drive it
+             on the user's behalf. -->
+        <activity
+            android:name=".AiAssistActionActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="com.dvma.action.AI_ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- nfc_tag_dispatch_forgery (CVE-2026-0081 TDFA): a REAL exported NFC
+             reader/writer handler registered on the Android tag-dispatch
+             actions. The OS delivers NDEF_DISCOVERED here after a tap, but the
+             post-discovery dispatch does not bind the delivery to a physical
+             tap, so a local app / `adb am start -a
+             android.nfc.action.NDEF_DISCOVERED` can forge the SAME dispatch
+             with no tag and drive the password-free tap-to-pay flow. -->
+        <activity
+            android:name=".NfcRwHandlerActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.dvma.pay" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.nfc.action.TECH_DISCOVERED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.action.TECH_DISCOVERED"
+                android:resource="@xml/nfc_tech_filter" />
+        </activity>
+
+        <!-- credential_provider_hardware_key_relay (s1m.fr Sept 2026): a real
+             Activity that drives the Jetpack CredentialManager end-to-end so
+             the system credential-provider UI can attach to a real window. It
+             issues a real CreatePublicKeyCredential + GetPublicKeyCredential
+             round-trip for an RP whose real assetlinks.json does NOT list this
+             package, and records the provider's actual on-device origin-binding
+             decision. Needs a themed (non-NoDisplay) window so provider UI can
+             show. Driveable: adb am start -n com.dvma/.CredentialRelayActivity
+             -a com.dvma.action.CREDENTIAL_RELAY. -->
+        <activity
+            android:name=".CredentialRelayActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="com.dvma.action.CREDENTIAL_RELAY" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
 
         <!-- confused_deputy_intent_validation: performs a privileged action
              after checking only the action string, not the caller. -->

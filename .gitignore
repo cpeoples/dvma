@@ -99,6 +99,10 @@ unlinked_spec.ds
 **/ios/ServiceDefinitions.json
 **/ios/Runner/GeneratedPluginRegistrant.*
 
+# Built from the vendored liboqs submodule by ios/scripts/build_liboqs.sh.
+ios/third_party/liboqs.xcframework/
+ios/third_party/.liboqs-build/
+
 # macOS
 **/Flutter/ephemeral/
 **/Pods/

@@ -23,6 +23,24 @@ class FirebaseCloudConfig {
   static const String apiKey = 'AIzaSyD-DVMA-FAKE-KEY-0123456789abcdefGHI';
   static const String cloudSecret = 'firebase-admin-secret-do-not-ship';
 
+  /// A full GCP service-account JSON key bundled in the app (CWE-798, CRITICAL).
+  /// This is the admin credential that should live ONLY server-side: anyone who
+  /// extracts it from the binary gets programmatic admin access to the project
+  /// (read/write every user's data, mint tokens), so it is a CRITICAL exposure,
+  /// not merely a public API key. Throwaway/fake material shaped like the real
+  /// `service-account.json` Google issues; the embedded `private_key` makes a
+  /// static or data-at-rest secret scan grade it CRITICAL.
+  static const String serviceAccountJson = '''
+{
+  "type": "service_account",
+  "project_id": "dvma-training",
+  "private_key_id": "dvmaFAKE0000000000000000000000000000dead",
+  "private_key": "-----BEGIN PRIVATE KEY-----\\nMIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQDVMAfakeSAkey00\\nTRAININGonlyNOTrealAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\nBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC\\nDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDdvmaFAKEserviceACCOUNTkeyMATERIAL00\\n-----END PRIVATE KEY-----\\n",
+  "client_email": "dvma-admin@dvma-training.iam.gserviceaccount.com",
+  "client_id": "109876543210987654321",
+  "token_uri": "https://oauth2.googleapis.com/token"
+}''';
+
   /// The backend's (world-readable) security rules.
   static const Map<String, Object> securityRules = {
     'rules': {

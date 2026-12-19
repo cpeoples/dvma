@@ -22,6 +22,8 @@
 		AB0002000000000000000011 /* dvma_native_memory.c in Sources */ = {isa = PBXBuildFile; fileRef = AB0002000000000000000012 /* dvma_native_memory.c */; };
 		AB0002000000000000000021 /* DvmaLockscreenIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0002000000000000000022 /* DvmaLockscreenIntents.swift */; };
 		AB0002000000000000000031 /* DvmaKeychainProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0002000000000000000032 /* DvmaKeychainProbe.swift */; };
+		ADD7D84A3F00F853583BCF52 /* liboqs.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2271B9540F0B6599399CAB2 /* liboqs.xcframework */; };
+		E2A72C0C2C8810961AC3ABEA /* dvma_pqc_bridge_ios.c in Sources */ = {isa = PBXBuildFile; fileRef = EF275514167E30B19B763F07 /* dvma_pqc_bridge_ios.c */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -72,6 +74,7 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A2271B9540F0B6599399CAB2 /* liboqs.xcframework */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = wrapper.xcframework; name = liboqs.xcframework; path = liboqs.xcframework; sourceTree = "<group>"; };
 		AA0001000000000000000001 /* DVMASmokeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DVMASmokeUITests.swift; sourceTree = "<group>"; };
 		AA0001000000000000000002 /* DVMAWalkAllModulesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DVMAWalkAllModulesUITests.swift; sourceTree = "<group>"; };
 		AA0001000000000000000003 /* RunnerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -81,6 +84,8 @@
 		AB0002000000000000000022 /* DvmaLockscreenIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DvmaLockscreenIntents.swift; sourceTree = "<group>"; };
 		AB0002000000000000000032 /* DvmaKeychainProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DvmaKeychainProbe.swift; sourceTree = "<group>"; };
 		AB0003000000000000000003 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
+		C7BF992CE03A00C90F22A902 /* dvma_pqc_bridge_ios.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = dvma_pqc_bridge_ios.h; sourceTree = "<group>"; };
+		EF275514167E30B19B763F07 /* dvma_pqc_bridge_ios.c */ = {isa = PBXFileReference; includeInIndex = 1; path = dvma_pqc_bridge_ios.c; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,6 +94,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
+				ADD7D84A3F00F853583BCF52 /* liboqs.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -108,6 +114,15 @@
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
 			);
 			path = RunnerTests;
+			sourceTree = "<group>";
+		};
+		712BAF0594556373E490F87D /* third_party */ = {
+			isa = PBXGroup;
+			children = (
+				A2271B9540F0B6599399CAB2 /* liboqs.xcframework */,
+			);
+			name = third_party;
+			path = third_party;
 			sourceTree = "<group>";
 		};
 		9740EEB11CF90186004384FC /* Flutter */ = {
@@ -130,6 +145,7 @@
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				AA0001000000000000000006 /* RunnerUITests */,
+				712BAF0594556373E490F87D /* third_party */,
 			);
 			sourceTree = "<group>";
 		};
@@ -161,6 +177,8 @@
 				AB0002000000000000000013 /* dvma_native_memory.h */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				EF275514167E30B19B763F07 /* dvma_pqc_bridge_ios.c */,
+				C7BF992CE03A00C90F22A902 /* dvma_pqc_bridge_ios.h */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -269,7 +287,7 @@
 			);
 			mainGroup = 97C146E51CF9000F007C117D;
 			packageReferences = (
-				781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage" */,
+				781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "FlutterGeneratedPluginSwiftPackage" */,
 			);
 			productRefGroup = 97C146EF1CF9000F007C117D /* Products */;
 			projectDirPath = "";
@@ -290,13 +308,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		AA0001000000000000000021 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		97C146EC1CF9000F007C117D /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -305,6 +316,13 @@
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0001000000000000000021 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -364,6 +382,7 @@
 				AB0002000000000000000011 /* dvma_native_memory.c in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				E2A72C0C2C8810961AC3ABEA /* dvma_pqc_bridge_ios.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -474,11 +493,17 @@
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = "$(DEVELOPMENT_TEAM)";
 				ENABLE_BITCODE = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/third_party/liboqs.xcframework/ios-arm64/Headers",
+					"$(SRCROOT)/third_party/liboqs.xcframework/ios-arm64_x86_64-simulator/Headers",
+				);
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.dvma;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -657,11 +682,17 @@
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = "$(DEVELOPMENT_TEAM)";
 				ENABLE_BITCODE = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/third_party/liboqs.xcframework/ios-arm64/Headers",
+					"$(SRCROOT)/third_party/liboqs.xcframework/ios-arm64_x86_64-simulator/Headers",
+				);
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.dvma;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -681,11 +712,17 @@
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = "$(DEVELOPMENT_TEAM)";
 				ENABLE_BITCODE = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/third_party/liboqs.xcframework/ios-arm64/Headers",
+					"$(SRCROOT)/third_party/liboqs.xcframework/ios-arm64_x86_64-simulator/Headers",
+				);
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.dvma;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -790,7 +827,7 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage" */ = {
+		781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "FlutterGeneratedPluginSwiftPackage" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage;
 		};

@@ -36,4 +36,13 @@ class AppIntentBridge {
   /// surfaces the app's App Intents are exposed to (from compiled metadata).
   static Future<String?> intentSurfaces() =>
       invokeNativeString(_channel, isAvailable, 'intentSurfaces');
+
+  /// app_intent_out_of_band_control_path: run the real GetNearestTowerCellIntent
+  /// as an external Shortcut would (band doubling as the out-of-band server
+  /// activation code), flipping the app into operational mode with no in-app
+  /// user action (UltraMob class).
+  static Future<String?> invokeOobControlIntent({String band = '5G'}) =>
+      invokeNativeString(_channel, isAvailable, 'invokeOobControlIntent', {
+        'band': band,
+      });
 }

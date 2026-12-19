@@ -234,6 +234,145 @@ tap_all_actions() {
   echo "$tapped"
 }
 
+# drive_credential_provider_gate : the credential_provider_hardware_key_relay
+# module launches the system (GMS) credential-provider UI, which is a DIFFERENT
+# app's window and a REAL user-presence gate, not a DVMA view. We DO NOT bypass
+# user verification (that would invalidate the finding). Instead, when the real
+# provider chooser is on screen we provide GENUINE presence:
+#   1) tap the provider's "Continue" button (cross-app, so UiAutomator, not
+#      Espresso, which is why this lives in the UiAutomator verifier), then
+#   2) if the keyguard PIN prompt appears, type the LAB device's own PIN
+#      ($DVMA_LAB_PIN) + Enter. That PIN is a real, operator-owned secret passed
+#      at run time (never stored); typing it is legitimate user presence.
+# If DVMA_LAB_PIN is unset we leave the gate for a human (honest-manual path):
+# the real provider UI still surfaced; we just don't auto-advance it.
+# Returns 0 if we advanced the gate (or no gate appeared), 1 if we stopped at a
+# gate we won't bypass.
+drive_credential_provider_gate() {
+  local pin="${DVMA_LAB_PIN:-}" xml advanced=1
+  # Wait briefly for the GMS credential chooser to come to the foreground.
+  local i=0
+  while (( i < 10 )); do
+    if "${ADB[@]}" shell dumpsys window 2>/dev/null | grep -i mCurrentFocus \
+         | grep -qiE 'identitycredentials|CredentialChooser|com.google.android.gms'; then
+      break
+    fi
+    sleep 1; i=$((i+1))
+  done
+  # No provider UI surfaced (e.g. provider refused before UI, or off this
+  # device): nothing to drive; let the artifact/panel checks speak.
+  "${ADB[@]}" shell dumpsys window 2>/dev/null | grep -i mCurrentFocus \
+    | grep -qiE 'identitycredentials|CredentialChooser|com.google.android.gms' || return 0
+
+  if [[ -z "$pin" ]]; then
+    note "credential provider UI is up but DVMA_LAB_PIN unset -> leaving the real user-presence gate for a human (honest-manual)."
+    return 1
+  fi
+
+  # Tap "Continue" / "Create passkey" / "Use passkey" on the provider sheet by
+  # visible text (cross-app accessibility tree). The GMS bottom-sheet can render
+  # its action row BELOW the physical screen edge (long explanatory text pushes
+  # Continue/Save-another-way off the bottom), so we must reveal it first: try
+  # the current view, and if no action label is found, scroll/drag the sheet up
+  # and re-dump (several times) exactly like tap_all_actions handles below-the-
+  # fold buttons. We never blind-tap a coordinate; we only tap a label we can see.
+  local labels='Continue|Create passkey|Use passkey|Sign in|Save passkey'
+  local tapped_label=1
+  for _ in 1 2 3 4 5 6; do
+    xml="$("${ADB[@]}" exec-out uiautomator dump /dev/tty 2>/dev/null | sed 's/UI hierchary dumped to.*//')"
+    # Find the first visible action label (either attribute order) + its bounds.
+    local node b=""
+    node="$(printf '%s' "$xml" | grep -oE "text=\"($labels)\"[^>]*bounds=\"[^\"]*\"" | head -1)"
+    [[ -z "$node" ]] && node="$(printf '%s' "$xml" | grep -oE "bounds=\"[^\"]*\"[^>]*text=\"($labels)\"" | head -1)"
+    if [[ -n "$node" ]]; then
+      b="$(printf '%s' "$node" | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]\+' | paste -sd' ' -)"
+    fi
+    if [[ -n "$b" ]]; then
+      local cx cy y2
+      cx=$(( ( $(echo "$b" | cut -d' ' -f1) + $(echo "$b" | cut -d' ' -f3) ) / 2 ))
+      cy=$(( ( $(echo "$b" | cut -d' ' -f2) + $(echo "$b" | cut -d' ' -f4) ) / 2 ))
+      y2=$(echo "$b" | cut -d' ' -f4)
+      # If the button's bottom edge is within ~40px of (or past) the screen
+      # bottom, it may be partially clipped/unhittable; drag the sheet up once
+      # more, re-dump, then tap.
+      local screen_h
+      screen_h="$("${ADB[@]}" shell wm size 2>/dev/null | grep -o '[0-9]*x[0-9]*' | head -1 | cut -dx -f2 | tr -dc '0-9')"
+      screen_h="${screen_h:-2400}"
+      if (( y2 > screen_h - 40 )); then
+        "${ADB[@]}" shell input swipe 540 1900 540 1200 250 >/dev/null 2>&1
+        sleep 0.6
+        continue
+      fi
+      "${ADB[@]}" shell input tap "$cx" "$cy"
+      advanced=0
+      tapped_label=0
+      sleep 2
+      break
+    fi
+    # No action label visible yet: the sheet is collapsed or the row is below
+    # the fold. Drag the bottom-sheet up to expand/reveal it, then re-dump.
+    "${ADB[@]}" shell input swipe 540 1900 540 1000 250 >/dev/null 2>&1
+    sleep 0.6
+  done
+  if (( tapped_label != 0 )); then
+    note "credential provider sheet visible but no actionable Continue/Create button found after scrolling; leaving the gate (will re-check artifact)."
+  fi
+
+  # Keyguard / BiometricPrompt PIN fallback: if a lock prompt appears, type the
+  # lab PIN and confirm. We detect it by the Bouncer/keyguard window or a PIN
+  # entry field, then send the digits + Enter (genuine presence on our device).
+  i=0
+  while (( i < 8 )); do
+    if "${ADB[@]}" shell dumpsys window 2>/dev/null | grep -iE 'Bouncer|Keyguard|keyguard|credential' \
+         | grep -qi . ; then
+      "${ADB[@]}" shell input text "$pin" >/dev/null 2>&1
+      "${ADB[@]}" shell input keyevent KEYCODE_ENTER >/dev/null 2>&1
+      advanced=0
+      sleep 2
+      break
+    fi
+    # The provider may complete without a separate keyguard prompt if it just
+    # authenticated; stop once DVMA is foreground again.
+    if "${ADB[@]}" shell dumpsys window 2>/dev/null | grep -i mCurrentFocus | grep -q "$PKG/"; then
+      break
+    fi
+    sleep 1; i=$((i+1))
+  done
+
+  # Get-leg fallback resolver. After the create leg returns, the Activity issues
+  # the GET request; on this device that surfaces a "Sign in another way /
+  # View options" sheet (the passkey we created is for an RP whose assetlinks
+  # doesn't list us, so GPM won't auto-offer it). Left alone, getCredentialAsync
+  # never returns and the round-trip hangs. We resolve it deterministically by
+  # DISMISSING the sheet, which makes the provider return a real
+  # GetCredentialCancellationException ("user cancelled"): an honest observed
+  # outcome, not a bypass. We tap "Close sheet" if present, else send BACK.
+  i=0
+  while (( i < 8 )); do
+    if "${ADB[@]}" shell dumpsys window 2>/dev/null | grep -i mCurrentFocus | grep -q "$PKG/"; then
+      break   # Activity already finished and recorded its outcome.
+    fi
+    if "${ADB[@]}" shell dumpsys window 2>/dev/null | grep -i mCurrentFocus \
+         | grep -qiE 'identitycredentials|CredentialChooser|com.google.android.gms'; then
+      xml="$("${ADB[@]}" exec-out uiautomator dump /dev/tty 2>/dev/null | sed 's/UI hierchary dumped to.*//')"
+      local cb
+      cb="$(printf '%s' "$xml" | grep -oE 'content-desc="Close sheet"[^>]*bounds="[^"]*"|bounds="[^"]*"[^>]*content-desc="Close sheet"' \
+        | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]\+' | paste -sd' ' -)"
+      if [[ -n "$cb" ]]; then
+        # "Close sheet" covers the whole scrim; tap just above the sheet to
+        # dismiss (top area of the scrim), not the sheet body. We deliberately
+        # do NOT send KEYCODE_BACK here: BACK would pop OUR CredentialRelayActivity
+        # and tear it down before its async provider callback can record, losing
+        # the real outcome. Tapping the scrim cancels only the GMS get sheet.
+        "${ADB[@]}" shell input tap 540 120 >/dev/null 2>&1
+      fi
+      sleep 1.5
+    fi
+    sleep 1; i=$((i+1))
+  done
+  return "$advanced"
+}
+
 # field_text : echo the current text in the search field (empty if none).
 # NOTE: the typed value lives in the focused android.widget.EditText node, NOT
 # on the node carrying resource-id="dvma_search_field" (that is a wrapper View
@@ -355,9 +494,72 @@ home || { bad "could not reach DVMA home"; exit 1; }
 PASS=0; NOEV=0; NAV=0
 "${ADB[@]}" logcat -c >/dev/null 2>&1 || true
 
+# Lab screen-lock lifecycle. The credential-provider round-trip needs real user
+# presence (a screen lock) for userVerification=required. When DVMA_LAB_PIN is
+# set, the automation OWNS that lock: it sets the PIN before the run and ALWAYS
+# clears it afterward (including on interrupt, via the trap below), so no lock
+# state is left on the device. Without DVMA_LAB_PIN, nothing touches the lock.
+LAB_PIN_SET=0
+lab_pin_set() {
+  [[ -n "${DVMA_LAB_PIN:-}" ]] || return 0
+  "${ADB[@]}" shell locksettings set-pin "$DVMA_LAB_PIN" >/dev/null 2>&1 && LAB_PIN_SET=1
+}
+lab_pin_clear() {
+  (( LAB_PIN_SET == 1 )) || return 0
+  "${ADB[@]}" shell locksettings clear --old "$DVMA_LAB_PIN" >/dev/null 2>&1
+  "${ADB[@]}" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
+  "${ADB[@]}" shell wm dismiss-keyguard >/dev/null 2>&1
+  LAB_PIN_SET=0
+}
+trap lab_pin_clear EXIT INT TERM
+
 for id in "${MODULE_IDS[@]}"; do
   rowId="${ROW_PREFIX}${id}"
   screenId="${SCREEN_PREFIX}${id}"
+
+  # ---------------------------------------------------------------------------
+  # Special case: credential_provider_hardware_key_relay.
+  # This module's REAL effect is a cross-app Jetpack CredentialManager round-trip
+  # that launches the system (GMS) credential-provider UI and finishes
+  # asynchronously after a genuine user-presence gate. The generic
+  # search-nav + tap-every-button flow can't verify it (the launch drops DVMA
+  # from the foreground, so the tap loop stops, and the artifact is written only
+  # after the async provider round-trip returns). So we drive it the way a real
+  # attacker app / `adb` reaches it: start the exported CredentialRelayActivity
+  # DIRECTLY (true cross-process invocation), provide real presence at the
+  # provider gate (tap Continue + type the lab PIN - never bypassing user
+  # verification), then poll the pullable artifact with a real deadline.
+  if [[ "$id" == "credential_provider_hardware_key_relay" ]]; then
+    before_bytes="$(artifact_size "$id")"; before_bytes="${before_bytes:-0}"
+    lab_pin_set   # set the lab lock for real user presence (cleared below)
+    "${ADB[@]}" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
+    "${ADB[@]}" shell wm dismiss-keyguard >/dev/null 2>&1
+    "${ADB[@]}" shell am force-stop com.google.android.gms >/dev/null 2>&1 || true
+    "${ADB[@]}" shell am start -n "$PKG/.CredentialRelayActivity" \
+      -a com.dvma.action.CREDENTIAL_RELAY \
+      --es rp_id "${DVMA_CRED_RP_ID:-webauthn.io}" \
+      --es calling_package "${DVMA_CRED_CALLER:-com.attacker.credpoc}" \
+      --es uv "${DVMA_CRED_UV:-required}" >/dev/null 2>&1
+    drive_credential_provider_gate || true
+    # Poll the artifact: the provider round-trip returns async after the gate.
+    after_bytes="$before_bytes"; i=0
+    while (( i < 25 )); do
+      after_bytes="$(artifact_size "$id")"; after_bytes="${after_bytes:-0}"
+      (( after_bytes > before_bytes )) && break
+      sleep 1; i=$((i+1))
+    done
+    lab_pin_clear   # always remove the lab lock, success or not
+    if (( after_bytes > before_bytes )); then
+      ok "$id: VERIFIED (real CredentialManager round-trip; artifact ${before_bytes}->${after_bytes} bytes)"
+      echo "PASS $id (real round-trip, artifact +$((after_bytes-before_bytes))B)" >> "$SUMMARY"; PASS=$((PASS+1))
+    else
+      bad "$id: NO provider outcome recorded (gate not advanced / round-trip did not return)"
+      echo "NO-EVIDENCE $id (real round-trip)" >> "$SUMMARY"; NOEV=$((NOEV+1))
+    fi
+    home >/dev/null 2>&1 || true
+    continue
+  fi
+  # ---------------------------------------------------------------------------
 
   # Navigate by SEARCH. Order matters: reach home, FOCUS the field, then CLEAR
   # any leftover query from the previous module (the query persists across the

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- nfc_tag_dispatch_forgery: tech-list for the exported NFC RW handler.
+     FOR AUTHORIZED SECURITY-TRAINING USE ONLY. Registers the handler for
+     NDEF / ISO-DEP tags so the OS tag-dispatch delivers TECH_DISCOVERED here;
+     the TDFA forged dispatch reaches the same handler with no real tag. -->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <tech-list>
+        <tech>android.nfc.tech.Ndef</tech>
+    </tech-list>
+    <tech-list>
+        <tech>android.nfc.tech.IsoDep</tech>
+    </tech-list>
+</resources>
