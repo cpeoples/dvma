@@ -44,4 +44,17 @@ fi
 rm -f "$tmp_gadget"
 
 [ -f "$out" ] || { echo "::error::gadget-embedded IPA was not produced: $out" >&2; exit 1; }
-echo "Gadget-embedded IPA: $out" >&2
+
+# Prove the gadget is actually linked, not just that applesign exited 0: unzip
+# the app binary and confirm it carries an LC_LOAD_DYLIB for FridaGadget.
+verify="$(mktemp -d)"
+unzip -q "$out" -d "$verify"
+app_bin="$(/usr/bin/find "$verify/Payload" -maxdepth 2 -name '*.app' -type d | head -1)"
+app_bin="$app_bin/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app_bin/Info.plist")"
+if ! otool -L "$app_bin" | grep -q 'FridaGadget.dylib'; then
+  echo "::error::FridaGadget.dylib load command missing from $app_bin" >&2
+  rm -rf "$verify"
+  exit 1
+fi
+rm -rf "$verify"
+echo "Gadget-embedded IPA: $out (FridaGadget.dylib load command verified)" >&2
