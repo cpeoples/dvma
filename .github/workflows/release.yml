@@ -269,7 +269,7 @@ jobs:
           echo "Fetching Frida gadget ${FRIDA_GADGET_VERSION}"
           curl -fsSL "$gadget_url" -o FridaGadget.dylib.gz
           gunzip -f FridaGadget.dylib.gz
-          npm install -g node-applesign
+          npm install -g applesign
           out="build/ios/ipa/dvma-${version}-frida.ipa"
           if [ "${{ steps.gate.outputs.have_secrets }}" = "true" ]; then
             # Re-sign with the identity already imported into build.keychain by
