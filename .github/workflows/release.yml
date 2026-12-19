@@ -52,7 +52,7 @@ jobs:
           cache: false
 
       - name: Install dependencies
-        run: flutter pub get
+        run: automation/scripts/retry.sh flutter pub get
 
       - name: Materialize keystore + key.properties from secrets
         env:
@@ -78,10 +78,10 @@ jobs:
       # the offline mock, so a fresh install works with zero credentials.
       # See docs/getting-started/build-and-flavors.md to supply your own key.
       - name: Build signed APK
-        run: flutter build apk --release --dart-define-from-file=config/flavors/full.json
+        run: automation/scripts/retry.sh flutter build apk --release --dart-define-from-file=config/flavors/full.json
 
       - name: Build signed App Bundle (AAB)
-        run: flutter build appbundle --release --dart-define-from-file=config/flavors/full.json
+        run: automation/scripts/retry.sh flutter build appbundle --release --dart-define-from-file=config/flavors/full.json
 
       - name: Rename artifacts with app name and version
         id: android_artifacts
@@ -99,7 +99,7 @@ jobs:
       # on any device/emulator with no signing setup. See companion/README.md.
       - name: Build companion attacker (debug APK)
         working-directory: companion/dvma-attacker
-        run: ./gradlew :app:assembleDebug --console=plain
+        run: ../../automation/scripts/retry.sh ./gradlew :app:assembleDebug --console=plain
 
       - name: Stage companion APK with app name and version
         run: |
@@ -153,7 +153,7 @@ jobs:
           cache: false
 
       - name: Install dependencies
-        run: flutter pub get
+        run: automation/scripts/retry.sh flutter pub get
 
       - name: Build liboqs xcframework (from submodule)
         run: ios/scripts/build_liboqs.sh
@@ -216,7 +216,7 @@ jobs:
       - name: Build signed IPA
         if: steps.gate.outputs.have_secrets == 'true'
         run: |
-          flutter build ipa --release --export-options-plist=ios/ExportOptions.plist \
+          automation/scripts/retry.sh flutter build ipa --release --export-options-plist=ios/ExportOptions.plist \
             --dart-define-from-file=config/flavors/full.json
           version=$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' pubspec.yaml)
           # flutter build ipa emits a single Runner.ipa in build/ios/ipa/.
@@ -226,7 +226,7 @@ jobs:
       - name: Build UNSIGNED IPA (no Apple secrets - users re-sign locally)
         if: steps.gate.outputs.have_secrets == 'false'
         run: |
-          flutter build ios --release --no-codesign \
+          automation/scripts/retry.sh flutter build ios --release --no-codesign \
             --dart-define-from-file=config/flavors/full.json
           APP_DIR="build/ios/iphoneos/Runner.app"
           if [ ! -d "$APP_DIR" ]; then

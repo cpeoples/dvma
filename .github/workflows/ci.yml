@@ -53,7 +53,7 @@ jobs:
           cache: false
 
       - name: Install dependencies
-        run: flutter pub get
+        run: automation/scripts/retry.sh flutter pub get
 
       - name: Run pre-commit
         uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
@@ -77,7 +77,7 @@ jobs:
           cache: false
 
       - name: Install dependencies
-        run: flutter pub get
+        run: automation/scripts/retry.sh flutter pub get
 
       - name: Regenerate registry & router (must be in sync with the YAML)
         run: |
@@ -126,7 +126,7 @@ jobs:
           cache: false
 
       - name: Install dependencies
-        run: flutter pub get
+        run: automation/scripts/retry.sh flutter pub get
 
       # Emulator profile is centralized in config/ci/android_emulator.json.
       # The values below must match that file.
@@ -174,10 +174,10 @@ jobs:
           cache: false
 
       - name: Install dependencies
-        run: flutter pub get
+        run: automation/scripts/retry.sh flutter pub get
 
       - name: Build release APK (unsigned; debug-key fallback)
-        run: flutter build apk --release
+        run: automation/scripts/retry.sh flutter build apk --release
 
   # Compiles the standalone companion attacker app. Proves a contributor has not
   # broken the cross-app demo harness. Reproduce locally with `make companion`.
@@ -201,7 +201,7 @@ jobs:
 
       - name: Assemble companion debug APK
         working-directory: companion/dvma-attacker
-        run: ./gradlew :app:assembleDebug --console=plain
+        run: ../../automation/scripts/retry.sh ./gradlew :app:assembleDebug --console=plain
 
   # Compiles the Android instrumented (UiAutomator) walk without a device, so a
   # contributor cannot break the androidTest harness undetected. Full execution
@@ -234,7 +234,7 @@ jobs:
           cache: false
 
       - name: Install dependencies
-        run: flutter pub get
+        run: automation/scripts/retry.sh flutter pub get
 
       - name: Set up Gradle (no cache)
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -243,7 +243,7 @@ jobs:
 
       - name: Compile androidTest sources (no device)
         working-directory: android
-        run: ./gradlew :app:assembleDebugAndroidTest -PdvmaAndroidTest=true --console=plain
+        run: ../automation/scripts/retry.sh ./gradlew :app:assembleDebugAndroidTest -PdvmaAndroidTest=true --console=plain
 
   # Compiles the iOS XCUITest harness (Runner + RunnerUITests) without signing
   # or a device, so a break in the XCUITest harness is caught. This is the iOS
@@ -274,13 +274,13 @@ jobs:
           cache: false
 
       - name: Install dependencies
-        run: flutter pub get
+        run: automation/scripts/retry.sh flutter pub get
 
       - name: Build liboqs xcframework (from submodule)
         run: ios/scripts/build_liboqs.sh
 
       - name: Prepare iOS build (pods + Flutter artifacts)
-        run: flutter build ios --simulator --debug
+        run: automation/scripts/retry.sh flutter build ios --simulator --debug
 
       - name: Compile Runner + RunnerUITests (build-for-testing, no codesign)
         working-directory: ios
@@ -316,7 +316,7 @@ jobs:
           cache: false
 
       - name: Install dependencies
-        run: flutter pub get
+        run: automation/scripts/retry.sh flutter pub get
 
       - name: Build liboqs xcframework (from submodule)
         run: ios/scripts/build_liboqs.sh
@@ -350,13 +350,13 @@ jobs:
           cache: false
 
       - name: Install dependencies
-        run: flutter pub get
+        run: automation/scripts/retry.sh flutter pub get
 
       - name: Build liboqs xcframework (from submodule)
         run: ios/scripts/build_liboqs.sh
 
       - name: Build iOS release (no code signing)
-        run: flutter build ios --release --no-codesign
+        run: automation/scripts/retry.sh flutter build ios --release --no-codesign
 
       # Exercise the release-only Frida gadget embed here so a broken gadget
       # fetch, a missing tool, or a bad applesign invocation is caught in PR CI
