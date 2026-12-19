@@ -359,10 +359,9 @@ jobs:
         run: flutter build ios --release --no-codesign
 
       # Exercise the release-only Frida gadget embed here so a broken gadget
-      # fetch, a bad npm package name, or an applesign failure is caught in PR
-      # CI instead of mid-release (which tags a version before this step runs).
-      # Mirrors the "Build gadget-embedded IPA" step in release.yml; keep the
-      # FRIDA_GADGET_VERSION pin and the applesign package name in sync there.
+      # fetch, a missing tool, or a bad applesign invocation is caught in PR CI
+      # instead of mid-release (which tags a version before this step runs).
+      # Uses the same ios/scripts/embed_frida_gadget.sh the release calls.
       - name: Smoke the Frida gadget embed (no signing identity)
         env:
           FRIDA_GADGET_VERSION: "17.2.17"
@@ -373,16 +372,7 @@ jobs:
           mkdir -p build/ios/ipa/Payload
           cp -R "$app" build/ios/ipa/Payload/
           ( cd build/ios/ipa && zip -qr dvma-smoke.ipa Payload && rm -rf Payload )
-          base="build/ios/ipa/dvma-smoke.ipa"
-          gadget_url="https://github.com/frida/frida/releases/download/${FRIDA_GADGET_VERSION}/frida-gadget-${FRIDA_GADGET_VERSION}-ios-universal.dylib.gz"
-          echo "Fetching Frida gadget ${FRIDA_GADGET_VERSION}"
-          curl -fsSL "$gadget_url" -o FridaGadget.dylib.gz
-          gunzip -f FridaGadget.dylib.gz
-          npm install -g applesign
-          out="build/ios/ipa/dvma-smoke-frida.ipa"
-          applesign -c FridaGadget.dylib -o "$out" "$base"
-          [ -f "$out" ] || { echo "::error::gadget-embedded IPA was not produced."; exit 1; }
-          echo "Gadget embed OK: $out"
+          ios/scripts/embed_frida_gadget.sh build/ios/ipa/dvma-smoke.ipa
 
   # Device-free smoke check for the Appium/WebdriverIO harness in
   # automation/appium. The full walk needs a real device/emulator + a running
