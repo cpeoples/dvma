@@ -62,7 +62,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
-            echo "::error::ANDROID_KEYSTORE_BASE64 secret is not set - cannot sign the release."
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is not set; cannot sign the release."
             exit 1
           fi
           echo "$KEYSTORE_B64" | base64 --decode > android/app/dvma-release.jks
@@ -78,15 +78,15 @@ jobs:
       # the offline mock, so a fresh install works with zero credentials.
       # See docs/getting-started/build-and-flavors.md to supply your own key.
       - name: Build signed APK
-        run: automation/scripts/retry.sh flutter build apk --release --dart-define-from-file=config/flavors/full.json
+        run: automation/scripts/retry.sh flutter build apk --release --build-name="$(automation/scripts/release_version.sh)" --dart-define-from-file=config/flavors/full.json
 
       - name: Build signed App Bundle (AAB)
-        run: automation/scripts/retry.sh flutter build appbundle --release --dart-define-from-file=config/flavors/full.json
+        run: automation/scripts/retry.sh flutter build appbundle --release --build-name="$(automation/scripts/release_version.sh)" --dart-define-from-file=config/flavors/full.json
 
       - name: Rename artifacts with app name and version
         id: android_artifacts
         run: |
-          version=$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' pubspec.yaml)
+          version=$(automation/scripts/release_version.sh)
           cp build/app/outputs/flutter-apk/app-release.apk "build/dvma-${version}.apk"
           cp build/app/outputs/bundle/release/app-release.aab "build/dvma-${version}.aab"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -188,7 +188,7 @@ jobs:
           IOS_EXPORT_METHOD: ${{ vars.IOS_EXPORT_METHOD }} # optional; defaults to development
         run: |
           if [ -z "$IOS_TEAM_ID" ]; then
-            echo "::error::IOS_TEAM_ID secret is not set - cannot export a signed IPA."
+            echo "::error::IOS_TEAM_ID secret is not set; cannot export a signed IPA."
             exit 1
           fi
           METHOD="${IOS_EXPORT_METHOD:-development}"
@@ -216,9 +216,10 @@ jobs:
       - name: Build signed IPA
         if: steps.gate.outputs.have_secrets == 'true'
         run: |
+          version=$(automation/scripts/release_version.sh)
           automation/scripts/retry.sh flutter build ipa --release --export-options-plist=ios/ExportOptions.plist \
+            --build-name="$version" \
             --dart-define-from-file=config/flavors/full.json
-          version=$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' pubspec.yaml)
           # flutter build ipa emits a single Runner.ipa in build/ios/ipa/.
           mv build/ios/ipa/Runner.ipa "build/ios/ipa/dvma-${version}.ipa"
           echo "Signed IPA: build/ios/ipa/dvma-${version}.ipa"
@@ -226,14 +227,16 @@ jobs:
       - name: Build UNSIGNED IPA (no Apple secrets - users re-sign locally)
         if: steps.gate.outputs.have_secrets == 'false'
         run: |
+          version=$(automation/scripts/release_version.sh)
           automation/scripts/retry.sh flutter build ios --release --no-codesign \
+            --build-name="$version" \
             --dart-define-from-file=config/flavors/full.json
           APP_DIR="build/ios/iphoneos/Runner.app"
           if [ ! -d "$APP_DIR" ]; then
-            echo "::error::$APP_DIR not found - unsigned build failed."
+            echo "::error::$APP_DIR not found; unsigned build failed."
             exit 1
           fi
-          version=$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' pubspec.yaml)
+          version=$(automation/scripts/release_version.sh)
           mkdir -p build/ios/ipa/Payload
           cp -R "$APP_DIR" build/ios/ipa/Payload/
           ( cd build/ios/ipa \
@@ -242,7 +245,7 @@ jobs:
           echo "Packaged unsigned IPA: build/ios/ipa/dvma-${version}-unsigned.ipa"
 
       - name: Build gadget-embedded IPA (Frida gadget for on-device instrumentation)
-        # Produces dvma-<ver>-frida.ipa: the base IPA with FridaGadget.dylib
+        # Produces dvma-<ver>-frida-gadget.ipa: the base IPA with FridaGadget.dylib
         # embedded + an LC_LOAD_DYLIB load command, re-signed via applesign.
         # This is the iOS analog to the Android test APK: a dedicated, dynamic-
         # analysis-ready artifact a researcher sideloads to attach Frida WITHOUT
@@ -252,7 +255,7 @@ jobs:
           FRIDA_GADGET_VERSION: "17.2.17"
         run: |
           set -euo pipefail
-          version=$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' pubspec.yaml)
+          version=$(automation/scripts/release_version.sh)
           # Pick whichever base IPA this run produced (signed preferred).
           base=""
           if [ -f "build/ios/ipa/dvma-${version}.ipa" ]; then
@@ -264,7 +267,7 @@ jobs:
             echo "::warning::no base IPA found; skipping gadget-embedded IPA."
             exit 0
           fi
-          out="build/ios/ipa/dvma-${version}-frida.ipa"
+          out="build/ios/ipa/dvma-${version}-frida-gadget.ipa"
           if [ "${{ steps.gate.outputs.have_secrets }}" = "true" ]; then
             # Re-sign with the identity already imported into build.keychain by
             # the "Import signing certificate" step (discovered, not hardcoded).

@@ -190,11 +190,12 @@ workflow generates `ios/ExportOptions.plist` from `IOS_TEAM_ID`); **without** th
 secrets it instead publishes an **unsigned `dvma-<version>-unsigned.ipa`** that each
 user re-signs for their own device with a free account (see "The re-sign path" above).
 
-### Gadget-embedded IPA for dynamic analysis (`dvma-<version>-frida.ipa`)
+### Gadget-embedded IPA for dynamic analysis (`dvma-<version>-frida-gadget.ipa`)
 
-Every release also publishes a **`dvma-<version>-frida.ipa`**: the base IPA with
+Every release also publishes a **`dvma-<version>-frida-gadget.ipa`**: the base IPA with
 the **Frida gadget** (`FridaGadget.dylib`) embedded and an `LC_LOAD_DYLIB` load
-command added, re-signed via [`node-applesign`](https://github.com/nowsecure/node-applesign).
+command added, then pseudo-signed via [`applesign`](https://github.com/nowsecure/node-applesign)
+(unsigned builds) or re-signed with the CI identity (signed builds).
 This is the iOS analog to the Android instrumented/test APK: sideload it and the
 app exposes a Frida interface **at launch on a non-jailbroken device**, so a
 researcher can attach a dynamic-analysis tool (e.g. Hookline's `dynamic.frida_trace`)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Embed the Frida gadget into an iOS IPA for on-device instrumentation without
-# jailbreaking. Produces <base-without-ext>-frida.ipa next to the input.
+# jailbreaking. Produces <base-without-ext>-frida-gadget.ipa next to the input.
 #
 # Usage: embed_frida_gadget.sh <base.ipa> [output.ipa] [codesign-identity]
 #
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 base="${1:?usage: embed_frida_gadget.sh <base.ipa> [output.ipa] [identity]}"
-out="${2:-${base%.ipa}-frida.ipa}"
+out="${2:-${base%.ipa}-frida-gadget.ipa}"
 identity="${3:-}"
 gadget_version="${FRIDA_GADGET_VERSION:-17.2.17}"
 

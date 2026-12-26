@@ -19,7 +19,7 @@ env:
 
 jobs:
   # Fastest feedback: formatting, lint, schema, secret scan, shellcheck,
-  # actionlint - the whole pre-commit suite. If this fails, run the same locally
+  # actionlint runs the whole pre-commit suite. If this fails, run the same locally
   # with `pre-commit run --all-files` (or `make check-all`).
   lint-and-validate:
     name: Lint & validate (pre-commit)
