@@ -196,10 +196,15 @@ Every release also publishes a **`dvma-<version>-frida-gadget.ipa`**: the base I
 the **Frida gadget** (`FridaGadget.dylib`) embedded and an `LC_LOAD_DYLIB` load
 command added, then pseudo-signed via [`applesign`](https://github.com/nowsecure/node-applesign)
 (unsigned builds) or re-signed with the CI identity (signed builds).
-This is the iOS analog to the Android instrumented/test APK: sideload it and the
+This is a sideload-only analysis build, never an App Store artifact: the App
+Store rejects injected dylibs, so you install it on a device you own and
+re-sign it yourself.
+Sideload it and the
 app exposes a Frida interface **at launch on a non-jailbroken device**, so a
 researcher can attach a dynamic-analysis tool (e.g. Hookline's `dynamic.frida_trace`)
-with no jailbreak and no manual repackaging. The gadget version is pinned via the
+with no jailbreak and no manual repackaging. It instruments DVMA itself; it is
+not an attacker app (there is no iOS counterpart to the Android companion
+attacker). The gadget version is pinned via the
 `FRIDA_GADGET_VERSION` workflow variable so the embedded Frida is reproducible and
 bumped in one place. Signed builds re-sign it with the identity already imported
 into the CI keychain; unsigned builds inject the gadget and leave re-signing to

@@ -247,10 +247,11 @@ jobs:
       - name: Build gadget-embedded IPA (Frida gadget for on-device instrumentation)
         # Produces dvma-<ver>-frida-gadget.ipa: the base IPA with FridaGadget.dylib
         # embedded + an LC_LOAD_DYLIB load command, re-signed via applesign.
-        # This is the iOS analog to the Android test APK: a dedicated, dynamic-
-        # analysis-ready artifact a researcher sideloads to attach Frida WITHOUT
-        # jailbreaking the device. The embed itself must succeed (CI smoke runs
-        # the same path on every PR); only a genuinely absent base IPA is a skip.
+        # It instruments DVMA itself (not an attacker app; there is no iOS
+        # companion attacker): a dynamic-analysis-ready artifact a researcher
+        # sideloads to attach Frida WITHOUT jailbreaking the device. The embed
+        # itself must succeed (CI smoke runs the same path on every PR); only a
+        # genuinely absent base IPA is a skip.
         env:
           FRIDA_GADGET_VERSION: "17.2.17"
         run: |
