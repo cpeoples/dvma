@@ -295,7 +295,7 @@ ai_mobile:
     detail: >-
       To be reachable by the platform's agentic layer (Android App Actions /
       App Shortcuts, iOS App Intents / Siri), the app exposes a state-changing
-      action through an exported intent surface. On Android this is a REAL App
+      action through an exported intent surface. On Android this is a genuine App
       Action: res/xml/shortcuts.xml declares a `<capability>` bound to the
       Google-assistant Built-In Intent `actions.intent.SEND_MESSAGE` (plus an
       App Shortcut), declared via `<meta-data android:name="android.app.shortcuts">`
@@ -367,10 +367,10 @@ ai_mobile:
       `$()`, backticks and redirects but MISSES a standalone `&`, the POSIX
       "run in background, then continue" separator, injection-equivalent to
       `;`. The crafted text `echo hi & touch <proof>` slips past the denylist,
-      reaches `sh -c`, and the injected `touch` really executes and creates a
-      file on disk (REAL command execution, proven by the artifact). Because
+      reaches `sh -c`, and the injected `touch` executes and creates a
+      file on disk (command execution, proven by the artifact). Because
       DVMA runs on the device, the reproduction executes the injected command
-      in the APP'S OWN SANDBOX, whereas the cited attacks escalate from the
+      in the app's own sandbox, whereas the cited attacks escalate from the
       sandboxed device to the developer's workstation that runs the
       orchestrator; the injection primitive and the denylist bypass are
       identical; only the process that owns the shell differs (see the module

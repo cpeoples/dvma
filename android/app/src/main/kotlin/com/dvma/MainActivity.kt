@@ -37,6 +37,8 @@ class MainActivity : FlutterActivity() {
         NativeProximityProbe().register(flutterEngine)
         NativeCallMediaProbe().register(flutterEngine)
         PqcBridge().register(flutterEngine)
+        CryptoKeyProbe().register(flutterEngine)
+        PlatformRealProbe(applicationContext).register(flutterEngine)
     }
 
     /**

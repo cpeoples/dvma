@@ -1025,3 +1025,75 @@ auth:
       itself (fixed in GrapheneOS 2026081300 and Passchain 1.1.0).
     references:
     - 'Android: Bypassing the Credential Provider''s security measures when using hardware keys (s1m.fr, Sept 2026)|https://s1m.fr/android-bypass-cred-provider/'
+  - id: non_repudiation_audit_trail_absent
+    title: Lack of Non-Repudiation for Critical Actions
+    difficulty: medium
+    masvs:
+    - MASVS-AUTH-3
+    mastg_v2:
+    - MASTG-TEST-0231
+    maswe:
+    - MASWE-0025
+    owasp_mobile: M3
+    cwe:
+    - CWE-778
+    - CWE-306
+    display_tags:
+    - MASWE-0025
+    - CWE-778
+    - MASVS-AUTH-3
+    tools:
+    - frida
+    - sqlite3
+    attack_inputs:
+    - edited / deleted log entry
+    summary: 'Critical actions (money transfers) are recorded in a plain, mutable log with no integrity protection, so an attacker who reaches the log edits or deletes an entry and the action becomes deniable and untraceable. The module proves this with a real hash-chained, RSA-signed audit trail: the plain log cannot detect a rewrite, while editing or deleting an entry in the signed chain breaks the signature/chain link and is genuinely detected (non-repudiation).'
+    manual_test: >-
+      edit or delete an action record in the plain log and confirm nothing
+      detects it; confirm the hash-chained signed trail flags the same edit and
+      deletion.
+    detail: >-
+      Security-critical actions need a tamper-evident record so they cannot be
+      denied or silently erased. This app logs transfers to a plain mutable log
+      with no integrity, so an attacker rewrites or deletes the incriminating
+      entry undetected. The secure path keeps a hash-chained, RSA-signed audit
+      trail: each entry embeds the previous entry hash and is signed with a real
+      key, so editing an entry breaks its signature and chain link, and deleting
+      one breaks the following link. Both tampers are genuinely detected by real
+      verification, providing non-repudiation.
+    references:
+    - 'OWASP MASWE-0025 - non-repudiation for critical actions; MASVS-AUTH-3|https://mas.owasp.org/MASWE/'
+  - id: fido_uri_scheme_hijack
+    title: 'FIDO: URI Scheme Hijack'
+    difficulty: hard
+    masvs:
+    - MASVS-AUTH-2
+    - MASVS-PLATFORM-3
+    maswe:
+    - MASWE-0035
+    owasp_mobile: M3
+    cwe:
+    - CWE-939
+    - CWE-927
+    display_tags:
+    - CWE-939
+    - MASVS-PLATFORM-3
+    tools:
+    - frida
+    - adb
+    attack_inputs:
+    - malicious app claiming the FIDO scheme
+    summary: "A security-key handoff routed through a custom URI scheme (FIDO:/) is resolved to whichever app claimed the scheme, with no check of handler identity, so a malicious app that also registers the scheme intercepts the assertion handoff (CVE-2024-9956 class). The vulnerable path dispatches to the first (attacker) claimant; the secure path resolves only to an OS-verified allowlisted handler and refuses any unverified claimant."
+    manual_test: >-
+      register a second app for the FIDO scheme and confirm it can intercept the
+      handoff (vulnerable); confirm the allowlisted-handler build refuses the
+      unverified claimant.
+    detail: >-
+      Custom URI schemes are claimable by any app, so routing a FIDO assertion
+      handoff through FIDO:/ with no handler-identity check lets a malicious
+      co-installed app intercept it. The module resolves the scheme against a
+      claimant list: the vulnerable path hands off to the first claimant (the
+      attacker); the secure path dispatches only to the OS-verified, allowlisted
+      credential handler and refuses otherwise.
+    references:
+    - 'Custom URI scheme hijack of security-key handoff (CVE-2024-9956 class)|https://nvd.nist.gov/vuln/detail/CVE-2024-9956'

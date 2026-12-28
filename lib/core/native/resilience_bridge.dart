@@ -43,6 +43,16 @@ class ResilienceBridge {
   /// Real signing-certificate SHA-256 digest, or null off-Android.
   static Future<String?> tamperCheck() => _invoke('tamperCheck');
 
+  /// Real runtime code-integrity facts (live signing hash + apk size/digest),
+  /// or null off-device. Used by runtime_code_integrity_not_verified.
+  static Future<String?> runtimeCodeIntegrity() =>
+      _invoke('runtimeCodeIntegrity');
+
+  /// Real ELF introspection of the shipped libdvma_native.so (PIE/RELRO/stack
+  /// canary/FORTIFY), or null off-Android. Used by
+  /// compiler_security_features_not_used.
+  static Future<String?> binaryHardening() => _invoke('binaryHardening');
+
   /// Real installed-package enumeration screened against a known-hostile
   /// catalog (malware_detection_absent), or null off-Android.
   static Future<String?> installedPackages() => _invoke('installedPackages');

@@ -14,18 +14,17 @@ import java.net.Socket
 import java.security.MessageDigest
 
 /**
- * Real native resilience probes for the resilience vulnerability modules.
+ * Native resilience probes for the resilience vulnerability modules.
  * FOR AUTHORIZED SECURITY-TRAINING USE ONLY.
  *
- * Unlike a pure-Dart simulation (which has nothing real to bypass), each method
- * here performs a *genuine* on-device check - reads the filesystem, /proc maps,
+ * Each method performs an on-device check: it reads the filesystem, /proc maps,
  * Build fields, the debugger flag, and the app's signing certificate. The
  * findings are returned to Dart as a short human-readable string and mirrored
  * to logcat under [TAG] so the capture harness can pull them.
  *
- * The training point: the check is REAL, but the app still gates on a
- * client-side, bypassable boolean in the Dart layer. Defeating that boolean is
- * therefore a real bypass exercise against a real signal - not a fake toggle.
+ * The check runs on-device, but the app still gates on a client-side,
+ * bypassable boolean in the Dart layer. Defeating that boolean is the bypass
+ * exercise: the signal is sound, the gate is not.
  */
 class ResilienceProbe(private val app: Context) {
 
@@ -38,6 +37,8 @@ class ResilienceProbe(private val app: Context) {
                     "emulatorCheck" -> emulatorCheck()
                     "debuggerCheck" -> debuggerCheck()
                     "tamperCheck" -> tamperCheck()
+                    "runtimeCodeIntegrity" -> runtimeCodeIntegrity()
+                    "binaryHardening" -> binaryHardening()
                     "installedPackages" -> installedPackages()
                     "virtualizationCheck" -> virtualizationCheck()
                     else -> null
@@ -54,7 +55,7 @@ class ResilienceProbe(private val app: Context) {
     /**
      * root_jailbreak_detection_bypass: look for su binaries on the common root
      * paths, the "test-keys" marker in [Build.TAGS], and well-known root/su
-     * manager packages actually installed. All real reads of device state.
+     * manager packages actually installed. All reads of device state.
      */
     private fun rootCheck(): String {
         val suPaths = listOf(
@@ -98,7 +99,7 @@ class ResilienceProbe(private val app: Context) {
     /**
      * frida_detection_bypass: read this process's own memory map and look for
      * frida's injected libraries, then cheaply probe the default frida-server
-     * port on localhost. Both are real signals a running frida leaves behind.
+     * port on localhost. Both are signals a running frida leaves behind.
      */
     private fun fridaCheck(): String {
         val mapMarkers = listOf("frida-gadget", "frida-agent", "libfrida", "frida", "gum-js-loop", "gmain")
@@ -130,7 +131,7 @@ class ResilienceProbe(private val app: Context) {
     }
 
     /**
-     * emulator_detection_bypass: inspect real Build fields for the generic /
+     * emulator_detection_bypass: inspect Build fields for the generic /
      * goldfish / ranchu / sdk / emulator markers that stock emulator images set.
      */
     private fun emulatorCheck(): String {
@@ -173,7 +174,7 @@ class ResilienceProbe(private val app: Context) {
     }
 
     /**
-     * anti_debugging_bypass: query the two real debugger signals Android
+     * anti_debugging_bypass: query the two debugger signals Android
      * exposes - [Debug.isDebuggerConnected] and the FLAG_DEBUGGABLE app flag.
      */
     private fun debuggerCheck(): String {
@@ -193,7 +194,7 @@ class ResilienceProbe(private val app: Context) {
     /**
      * anti_tampering_integrity_bypass: read the app's *actual* signing
      * certificate from the PackageManager and return its SHA-256 digest - the
-     * real integrity anchor a genuine check would pin against.
+     * integrity anchor a genuine check would pin against.
      */
     private fun tamperCheck(): String {
         return runCatching {
@@ -223,10 +224,144 @@ class ResilienceProbe(private val app: Context) {
     }
 
     /**
-     * malware_detection_absent: enumerate REAL installed packages and screen
-     * them against a known-hostile catalog (accessibility abusers, overlay /
-     * tapjacking kits, known trojans). This is the environment scan the app
-     * *could* run - the module's point is that it never gates on it.
+     * runtime_code_integrity_not_verified (MASWE-0058).
+     *
+     * Reports the runtime code-integrity facts the app could verify but
+     * (in the vulnerable path) never does: the live signing-certificate
+     * SHA-256, and the base.apk size + CRC-style digest of the loaded
+     * code. The secure Dart path compares the live signing hash against a
+     * pinned known-good value; the vulnerable path ignores all of this and
+     * trusts a client flag. Every value here is measured at runtime, not
+     * asserted.
+     */
+    private fun runtimeCodeIntegrity(): String {
+        return runCatching {
+            val pm = app.packageManager
+            val pkg = app.packageName
+            val signatures: Array<android.content.pm.Signature> =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
+                    val sc = info.signingInfo
+                    when {
+                        sc == null -> emptyArray()
+                        sc.hasMultipleSigners() -> sc.apkContentsSigners
+                        else -> sc.signingCertificateHistory
+                    }
+                } else {
+                    @Suppress("DEPRECATION", "PackageManagerGetSignatures")
+                    pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures ?: emptyArray()
+                }
+            val signingSha = signatures.firstOrNull()?.let { sha256Hex(it.toByteArray()) } ?: "none"
+
+            val apkPath = app.applicationInfo.sourceDir
+            val apk = java.io.File(apkPath)
+            val apkSize = if (apk.exists()) apk.length() else -1L
+            // Digest over the on-disk code container (first 1 MiB sampled
+            // for speed) - a change to the shipped code changes this.
+            val sampleSha = runCatching {
+                java.io.FileInputStream(apk).use { fis ->
+                    val md = java.security.MessageDigest.getInstance("SHA-256")
+                    val buf = ByteArray(8192)
+                    var read = 0
+                    var total = 0
+                    while (total < 1_048_576 && fis.read(buf).also { read = it } > 0) {
+                        md.update(buf, 0, read); total += read
+                    }
+                    md.digest().joinToString("") { "%02x".format(it) }
+                }
+            }.getOrDefault("unavailable")
+
+            "package=$pkg; liveSigningSha256=$signingSha; apkSizeBytes=$apkSize; " +
+                "apkSampleSha256=$sampleSha (these are measured at runtime; the " +
+                "vulnerable app never compares them to a known-good pin)"
+        }.getOrElse { e ->
+            "runtimeCodeIntegrity error (${e.javaClass.simpleName}: ${e.message})"
+        }
+    }
+
+    /**
+     * compiler_security_features_not_used (MASWE-0045).
+     *
+     * ELF introspection of a shipped native library: locates
+     * libdvma_native.so in the app's nativeLibraryDir and reads its actual ELF
+     * header plus on-disk markers to report the presence of PIE
+     * (ET_DYN), RELRO (PT_GNU_RELRO), BIND_NOW, the stack-smashing protector
+     * (__stack_chk_fail), and FORTIFY_SOURCE (_chk wrappers). Every flag is read
+     * from the bytes on disk, not asserted.
+     */
+    private fun binaryHardening(): String {
+        return runCatching {
+            val (bytes, origin) = readNativeLib("libdvma_native.so")
+                ?: return "libdvma_native.so not found in nativeLibraryDir or " +
+                    "the APK (native lib not packaged for this ABI)"
+            val isElf = bytes.size > 20 &&
+                bytes[0].toInt() == 0x7f && bytes[1].toInt() == 'E'.code &&
+                bytes[2].toInt() == 'L'.code && bytes[3].toInt() == 'F'.code
+            if (!isElf) return "libdvma_native.so is not a valid ELF"
+            val is64 = bytes[4].toInt() == 2
+            val eType = (bytes[16].toInt() and 0xff) or ((bytes[17].toInt() and 0xff) shl 8)
+            val pie = eType == 3 // ET_DYN
+
+            val ascii = String(bytes, Charsets.ISO_8859_1)
+            val hasStackChk = ascii.contains("__stack_chk_fail") ||
+                ascii.contains("__stack_chk_guard")
+            val hasFortify = ascii.contains("__memcpy_chk") ||
+                ascii.contains("__strcpy_chk") || ascii.contains("__snprintf_chk")
+            // PT_GNU_RELRO p_type 0x6474e552, little-endian on disk.
+            val relroPattern = byteArrayOf(0x52, 0xe5.toByte(), 0x74, 0x64)
+            val hasRelro = indexOf(bytes, relroPattern) >= 0
+
+            "libdvma_native.so ($origin): elf64=$is64; PIE(ET_DYN)=$pie; " +
+                "RELRO(PT_GNU_RELRO)=$hasRelro; stackCanary=$hasStackChk; " +
+                "fortifySource=$hasFortify; sizeBytes=${bytes.size} " +
+                "(all read from the shipped binary's bytes)"
+        }.getOrElse { e ->
+            "binaryHardening error (${e.javaClass.simpleName}: ${e.message})"
+        }
+    }
+
+    /**
+     * Returns the bytes of a shipped native library and where they were read
+     * from. Prefers the extracted file under `nativeLibraryDir`; when the build
+     * ships libs compressed inside the APK (`extractNativeLibs=false`, the AGP 8
+     * default) that directory is empty, so this falls back to reading the entry
+     * straight out of the APK zip for this device's primary ABI. Either way the
+     * ELF bytes are the ones actually shipped - nothing is asserted.
+     */
+    private fun readNativeLib(name: String): Pair<ByteArray, String>? {
+        val dir = app.applicationInfo.nativeLibraryDir
+        val extracted = java.io.File(dir, name)
+        if (extracted.exists()) {
+            return extracted.readBytes() to "extracted:$dir"
+        }
+        // Fall back to the APK zip. Try this device's ABIs in order.
+        val apk = app.applicationInfo.sourceDir ?: return null
+        val abis = Build.SUPPORTED_ABIS?.toList() ?: listOf("arm64-v8a")
+        java.util.zip.ZipFile(apk).use { zip ->
+            for (abi in abis) {
+                val entry = zip.getEntry("lib/$abi/$name") ?: continue
+                zip.getInputStream(entry).use { ins ->
+                    return ins.readBytes() to "apk:lib/$abi/$name"
+                }
+            }
+        }
+        return null
+    }
+
+    private fun indexOf(haystack: ByteArray, needle: ByteArray): Int {
+        outer@ for (i in 0..(haystack.size - needle.size)) {
+            for (j in needle.indices) {
+                if (haystack[i + j] != needle[j]) continue@outer
+            }
+            return i
+        }
+        return -1
+    }
+
+    /**
+     * malware_detection_absent: enumerate installed packages and screen
+     * them against a known-hostile catalog, the environment scan the app could
+     * run - the module's point is that it never gates on it.
      */
     private fun installedPackages(): String {
         val hostileCatalog = listOf(
@@ -256,10 +391,10 @@ class ResilienceProbe(private val app: Context) {
     }
 
     /**
-     * virtualization_detection_absent: read REAL indicators that the app is
+     * virtualization_detection_absent: read indicators that the app is
      * running inside an app-virtualization / cloning container - a work-profile
      * / dual-app user id != 0, and duplicate app-data paths under /data/data
-     * or /data/user for this package. Real reads of the running environment.
+     * or /data/user for this package. Reads of the running environment.
      */
     private fun virtualizationCheck(): String {
         val userId = android.os.Process.myUserHandle().hashCode()

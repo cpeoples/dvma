@@ -33,7 +33,7 @@
 > only where you are authorized to do so. (Same convention as DVIA / DVWA /
 > DVAC.)
 
-DVMA ships **231 intentionally-vulnerable modules** organized by OWASP MASVS
+DVMA ships **245 intentionally-vulnerable modules** organized by OWASP MASVS
 category, each mapped to the **OWASP Mobile Top 10 (2024)**, **MASVS/MASTG**,
 and **CWE**, plus a novel **AI/ML assistant**, **agentic AI**, and an
 **AI × mobile** (LLM-meets-IPC/WebView) module set mapped to the **OWASP Top 10

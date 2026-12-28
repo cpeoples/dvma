@@ -67,11 +67,13 @@ class _TyposquattedDependencyScreenState
           '`dart pub deps`.',
       children: [
         DemoActionButton(
-          label: 'Review pubspec dependencies',
+          label: 'Show typosquat name comparison (illustrative)',
           onPressed: _review2,
         ),
         if (_review != null)
-          EvidencePanel(label: 'suspicious dependencies', value: _review!),
+          EvidencePanel(
+              label: 'lookalike vs. real names (illustrative, not this pubspec)',
+              value: _review!),
       ],
     );
   }

@@ -72,7 +72,7 @@
       "title": "Privileged System-Provider Activation"
     }
   ],
-  "count": 231,
+  "count": 245,
   "modules": [
     {
       "id": "clipboard_leakage",
@@ -266,6 +266,28 @@
       "manualTest": "`adb logcat` / `idevicesyslog` while using the app; confirm PII/tokens are logged.",
       "rowId": "vuln_row_sensitive_data_in_logs",
       "screenId": "demo_screen_sensitive_data_in_logs"
+    },
+    {
+      "id": "app_group_nssecurecoding_deserialization",
+      "category": "storage",
+      "title": "NSSecureCoding-Off Deserialization Across a Shared App Group",
+      "difficulty": "medium",
+      "platforms": [
+        "ios"
+      ],
+      "attackInputs": [
+        "crafted archive from another App Group app"
+      ],
+      "masvs": [
+        "MASVS-STORAGE-2",
+        "MASVS-CODE-4"
+      ],
+      "maswe": [
+        "MASWE-0087"
+      ],
+      "manualTest": "from a second app in the App Group, write an archive whose top-level object is an unexpected class and confirm the reader instantiates it (vulnerable); confirm the secure-coding build refuses it.",
+      "rowId": "vuln_row_app_group_nssecurecoding_deserialization",
+      "screenId": "demo_screen_app_group_nssecurecoding_deserialization"
     },
     {
       "id": "auth_state_rollback_restore",
@@ -606,6 +628,57 @@
       "screenId": "demo_screen_weak_algorithms"
     },
     {
+      "id": "crypto_key_access_not_restricted",
+      "category": "crypto",
+      "title": "Cryptographic Key Access Not Restricted (no user-auth binding)",
+      "difficulty": "medium",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "in-app code path reaching the key"
+      ],
+      "masvs": [
+        "MASVS-CRYPTO-2",
+        "MASVS-AUTH-2"
+      ],
+      "maswe": [
+        "MASWE-0016"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0208"
+      ],
+      "manualTest": "invoke the key-protected operation with no authentication and confirm it succeeds (vulnerable); confirm the secure build refuses unless a fresh, key-bound auth is presented.",
+      "rowId": "vuln_row_crypto_key_access_not_restricted",
+      "screenId": "demo_screen_crypto_key_access_not_restricted"
+    },
+    {
+      "id": "crypto_key_rotation_absent",
+      "category": "crypto",
+      "title": "Cryptographic Key Rotation Not Implemented",
+      "difficulty": "medium",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "one leaked long-lived key"
+      ],
+      "masvs": [
+        "MASVS-CRYPTO-2"
+      ],
+      "maswe": [
+        "MASWE-0015"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0208"
+      ],
+      "manualTest": "leak the single static key and confirm it decrypts records from every epoch (vulnerable); confirm the versioned build contains a leaked old key to its own epoch only.",
+      "rowId": "vuln_row_crypto_key_rotation_absent",
+      "screenId": "demo_screen_crypto_key_rotation_absent"
+    },
+    {
       "id": "custom_crypto_implementation",
       "category": "crypto",
       "title": "Custom / Homegrown Crypto",
@@ -650,6 +723,33 @@
       "manualTest": "run the app on a device with no screen lock and confirm sensitive features/keys are still available (no `setUserAuthenticationRequired` / secure-lock gate).",
       "rowId": "vuln_row_device_secure_lock_not_enforced",
       "screenId": "demo_screen_device_secure_lock_not_enforced"
+    },
+    {
+      "id": "improper_crypto_key_generation",
+      "category": "crypto",
+      "title": "Improper Cryptographic Key Generation (reproducible low-entropy key)",
+      "difficulty": "medium",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "known / brute-forced PRNG seed"
+      ],
+      "masvs": [
+        "MASVS-CRYPTO-1",
+        "MASVS-CRYPTO-2"
+      ],
+      "maswe": [
+        "MASWE-0013"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0204",
+        "MASTG-TEST-0208"
+      ],
+      "manualTest": "jadx/frida the keygen and recover the seed; regenerate the key offline and decrypt captured ciphertext to confirm the key is reproducible.",
+      "rowId": "vuln_row_improper_crypto_key_generation",
+      "screenId": "demo_screen_improper_crypto_key_generation"
     },
     {
       "id": "improper_mac_verification",
@@ -762,6 +862,32 @@
       "manualTest": "capture the derived material and crack with hashcat given the low/absent iteration count.",
       "rowId": "vuln_row_weak_key_derivation",
       "screenId": "demo_screen_weak_key_derivation"
+    },
+    {
+      "id": "improper_signature_generation",
+      "category": "crypto",
+      "title": "Improper Signature Generation (ECDSA nonce reuse -> key recovery)",
+      "difficulty": "hard",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "two signatures sharing a nonce"
+      ],
+      "masvs": [
+        "MASVS-CRYPTO-1",
+        "MASVS-CRYPTO-2"
+      ],
+      "maswe": [
+        "MASWE-0010"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0204"
+      ],
+      "manualTest": "capture two signatures from the app and confirm the r value is identical (nonce reuse); recover the private key with the standard k=(z1-z2)/(s1-s2), d=(s1*k-z1)/r equations and forge a valid signature the real verifier accepts.",
+      "rowId": "vuln_row_improper_signature_generation",
+      "screenId": "demo_screen_improper_signature_generation"
     },
     {
       "id": "improper_signature_verification",
@@ -1136,6 +1262,31 @@
       "screenId": "demo_screen_multi_account_isolation_failure"
     },
     {
+      "id": "non_repudiation_audit_trail_absent",
+      "category": "auth",
+      "title": "Lack of Non-Repudiation for Critical Actions",
+      "difficulty": "medium",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "edited / deleted log entry"
+      ],
+      "masvs": [
+        "MASVS-AUTH-3"
+      ],
+      "maswe": [
+        "MASWE-0025"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0231"
+      ],
+      "manualTest": "edit or delete an action record in the plain log and confirm nothing detects it; confirm the hash-chained signed trail flags the same edit and deletion.",
+      "rowId": "vuln_row_non_repudiation_audit_trail_absent",
+      "screenId": "demo_screen_non_repudiation_audit_trail_absent"
+    },
+    {
       "id": "passkey_credential_exfiltration",
       "category": "auth",
       "title": "Passkey Credential Exfiltration",
@@ -1333,6 +1484,29 @@
       "manualTest": "from a spoofed calling app / with an rpId mismatch (and no user-verification) extract a stored credential/passkey and enumerate entries; verify the secure build binds the calling app to the rpId, requires UV, and refuses enumeration (credential- provider release-boundary class).",
       "rowId": "vuln_row_credential_provider_release_authorization",
       "screenId": "demo_screen_credential_provider_release_authorization"
+    },
+    {
+      "id": "fido_uri_scheme_hijack",
+      "category": "auth",
+      "title": "FIDO: URI Scheme Hijack",
+      "difficulty": "hard",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "malicious app claiming the FIDO scheme"
+      ],
+      "masvs": [
+        "MASVS-AUTH-2",
+        "MASVS-PLATFORM-3"
+      ],
+      "maswe": [
+        "MASWE-0035"
+      ],
+      "manualTest": "register a second app for the FIDO scheme and confirm it can intercept the handoff (vulnerable); confirm the allowlisted-handler build refuses the unverified claimant.",
+      "rowId": "vuln_row_fido_uri_scheme_hijack",
+      "screenId": "demo_screen_fido_uri_scheme_hijack"
     },
     {
       "id": "identity_credential_presentation_binding",
@@ -1552,6 +1726,30 @@
       "screenId": "demo_screen_accept_all_trust_manager"
     },
     {
+      "id": "certificate_transparency_not_enforced",
+      "category": "network",
+      "title": "Certificate Transparency Not Enforced",
+      "difficulty": "medium",
+      "platforms": [
+        "android"
+      ],
+      "attackInputs": [
+        "leaf without valid SCTs / privately-logged rogue leaf"
+      ],
+      "masvs": [
+        "MASVS-NETWORK-2"
+      ],
+      "maswe": [
+        "MASWE-0028"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0244"
+      ],
+      "manualTest": "present a leaf with no embedded SCTs (never submitted to a CT log) and confirm the CT-disabled build accepts it; verify the CT-enforcing build rejects a leaf that lacks valid SCTs (Android 17 default-on class).",
+      "rowId": "vuln_row_certificate_transparency_not_enforced",
+      "screenId": "demo_screen_certificate_transparency_not_enforced"
+    },
+    {
       "id": "insecure_webview_networking",
       "category": "network",
       "title": "Insecure WebView Networking",
@@ -1602,6 +1800,32 @@
       "manualTest": "run `testssl.sh` against the endpoint.",
       "rowId": "vuln_row_weak_tls_config",
       "screenId": "demo_screen_weak_tls_config"
+    },
+    {
+      "id": "overbroad_trust_anchor_pinning",
+      "category": "network",
+      "title": "Over-Broad / Cross-Signed Trust Anchor",
+      "difficulty": "hard",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "rogue leaf cross-signed by a pinned root"
+      ],
+      "masvs": [
+        "MASVS-NETWORK-2"
+      ],
+      "maswe": [
+        "MASWE-0028"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0244",
+        "MASTG-TEST-0242"
+      ],
+      "manualTest": "present a rogue leaf whose chain terminates at one of the pinned roots (a cross-signed / compromised CA) and confirm the pinned-root build accepts it; verify the leaf/SPKI-pinned build rejects it (eMudhra CA class).",
+      "rowId": "vuln_row_overbroad_trust_anchor_pinning",
+      "screenId": "demo_screen_overbroad_trust_anchor_pinning"
     },
     {
       "id": "ssl_pinning_bypass",
@@ -2387,6 +2611,28 @@
       "manualTest": "draw an overlay over the credential screen with a PoC app and confirm input can be captured / the tap is obscured.",
       "rowId": "vuln_row_overlay_phishing",
       "screenId": "demo_screen_overlay_phishing"
+    },
+    {
+      "id": "parcel_bundle_type_mismatch_dos",
+      "category": "platform",
+      "title": "Parcel/Bundle Type-Mismatch Deserialization DoS",
+      "difficulty": "medium",
+      "platforms": [
+        "android"
+      ],
+      "attackInputs": [
+        "Bundle with a mismatched stored value type"
+      ],
+      "masvs": [
+        "MASVS-PLATFORM-1",
+        "MASVS-CODE-4"
+      ],
+      "maswe": [
+        "MASWE-0087"
+      ],
+      "manualTest": "send an Intent whose Bundle stores a value under a key with a type that differs from what the privileged reader requests, and confirm the reader crashes (vulnerable); confirm the type-validating build handles it.",
+      "rowId": "vuln_row_parcel_bundle_type_mismatch_dos",
+      "screenId": "demo_screen_parcel_bundle_type_mismatch_dos"
     },
     {
       "id": "platform_version_security_fallback",
@@ -3418,6 +3664,30 @@
       "screenId": "demo_screen_verbose_error_handling"
     },
     {
+      "id": "compiler_security_features_not_used",
+      "category": "code_quality",
+      "title": "Compiler Security Features Not Used (PIE/RELRO/canary/FORTIFY)",
+      "difficulty": "medium",
+      "platforms": [
+        "android"
+      ],
+      "attackInputs": [
+        "the shipped native .so"
+      ],
+      "masvs": [
+        "MASVS-CODE-2"
+      ],
+      "maswe": [
+        "MASWE-0045"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0224"
+      ],
+      "manualTest": "run checksec/readelf over lib/<abi>/libdvma_native.so and confirm the PIE, RELRO, stack-canary, and FORTIFY flags; compare to the on-device verdict.",
+      "rowId": "vuln_row_compiler_security_features_not_used",
+      "screenId": "demo_screen_compiler_security_features_not_used"
+    },
+    {
       "id": "vulnerable_dependencies",
       "category": "code_quality",
       "title": "Vulnerable Dependencies (known CVE)",
@@ -3470,6 +3740,31 @@
       "screenId": "demo_screen_native_code_memory_bugs"
     },
     {
+      "id": "resource_obfuscation_not_implemented",
+      "category": "resilience",
+      "title": "Resource Obfuscation Not Implemented",
+      "difficulty": "easy",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "strings / grep over the package"
+      ],
+      "masvs": [
+        "MASVS-RESILIENCE-3"
+      ],
+      "maswe": [
+        "MASWE-0060"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0214"
+      ],
+      "manualTest": "run `strings`/apktool over the package and recover the secret from the cleartext resource; confirm the obfuscated resource yields only high-entropy bytes.",
+      "rowId": "vuln_row_resource_obfuscation_not_implemented",
+      "screenId": "demo_screen_resource_obfuscation_not_implemented"
+    },
+    {
       "id": "app_attestation_absent",
       "category": "resilience",
       "title": "App Attestation Not Implemented (server never verifies client)",
@@ -3490,6 +3785,32 @@
       "manualTest": "MITM the app's API and confirm no app attestation (Play Integrity / App Attest) token is required, so a repackaged/emulated client is served normally.",
       "rowId": "vuln_row_app_attestation_absent",
       "screenId": "demo_screen_app_attestation_absent"
+    },
+    {
+      "id": "app_level_payload_encryption_absent",
+      "category": "resilience",
+      "title": "No Application-Level Payload Encryption",
+      "difficulty": "medium",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "TLS-terminating proxy / interception CA"
+      ],
+      "masvs": [
+        "MASVS-NETWORK-1",
+        "MASVS-CRYPTO-2"
+      ],
+      "maswe": [
+        "MASWE-0062"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0235"
+      ],
+      "manualTest": "intercept the request with a trusted MITM CA and confirm the body is cleartext (vulnerable); confirm the secure build ships only an AEAD envelope the proxy cannot read.",
+      "rowId": "vuln_row_app_level_payload_encryption_absent",
+      "screenId": "demo_screen_app_level_payload_encryption_absent"
     },
     {
       "id": "device_attestation_absent",
@@ -3695,6 +4016,31 @@
       "manualTest": "disable the Frida string check.",
       "rowId": "vuln_row_frida_detection_bypass",
       "screenId": "demo_screen_frida_detection_bypass"
+    },
+    {
+      "id": "runtime_code_integrity_not_verified",
+      "category": "resilience",
+      "title": "Runtime Code Integrity Not Verified",
+      "difficulty": "hard",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "attackInputs": [
+        "repackaged / re-signed build"
+      ],
+      "masvs": [
+        "MASVS-RESILIENCE-3"
+      ],
+      "maswe": [
+        "MASWE-0058"
+      ],
+      "mastgV2": [
+        "MASTG-TEST-0224"
+      ],
+      "manualTest": "repackage and re-sign the APK, flip the client integrity flag, and confirm the vulnerable build proceeds; confirm the secure build refuses because the live signing hash no longer matches the pin.",
+      "rowId": "vuln_row_runtime_code_integrity_not_verified",
+      "screenId": "demo_screen_runtime_code_integrity_not_verified"
     },
     {
       "id": "toctou_race_condition",
