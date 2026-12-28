@@ -26,8 +26,9 @@ class ResourceObfuscation {
 
   /// A runtime-derived key (in a real app, from Keystore/attestation + a device
   /// binding). Deterministic here only so the demo can round-trip.
-  static Uint8List _runtimeKey() =>
-      Uint8List.fromList(sha256.convert(utf8.encode('dvma-runtime-binding')).bytes);
+  static Uint8List _runtimeKey() => Uint8List.fromList(
+    sha256.convert(utf8.encode('dvma-runtime-binding')).bytes,
+  );
 
   /// SECURE: the resource bundle ships only the secret XORed under the runtime
   /// key (stand-in for encrypt-at-rest + packing), so it is not a cleartext
@@ -55,9 +56,7 @@ class ResourceObfuscation {
   /// A `strings`-style scan: returns the secret if it appears verbatim in the
   /// blob, else null. Stands in for `strings pkg | grep sk_live`.
   static String? scanForSecret(Uint8List blob) {
-    final text = String.fromCharCodes(
-      blob.where((b) => b >= 0x20 && b < 0x7f),
-    );
+    final text = String.fromCharCodes(blob.where((b) => b >= 0x20 && b < 0x7f));
     final idx = text.indexOf('sk_live_');
     if (idx < 0) return null;
     final end = text.indexOf(';', idx);

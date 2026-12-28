@@ -92,9 +92,15 @@ class _NonRepudiationAuditTrailAbsentScreenState
       children: [
         DemoActionButton(label: 'Run audit-trail tamper test', onPressed: _run),
         if (_vulnResult != null)
-          EvidencePanel(label: 'plain log (tamper undetected)', value: _vulnResult!),
+          EvidencePanel(
+            label: 'plain log (tamper undetected)',
+            value: _vulnResult!,
+          ),
         if (_secureResult != null)
-          EvidencePanel(label: 'hash-chained signed trail (tamper detected)', value: _secureResult!),
+          EvidencePanel(
+            label: 'hash-chained signed trail (tamper detected)',
+            value: _secureResult!,
+          ),
       ],
     );
   }

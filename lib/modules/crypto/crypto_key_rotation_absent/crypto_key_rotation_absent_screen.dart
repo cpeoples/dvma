@@ -85,7 +85,10 @@ class _CryptoKeyRotationAbsentScreenState
           onPressed: _runVulnerable,
         ),
         if (_vulnResult != null)
-          EvidencePanel(label: 'static key (real AES-GCM)', value: _vulnResult!),
+          EvidencePanel(
+            label: 'static key (real AES-GCM)',
+            value: _vulnResult!,
+          ),
         if (_nativeResult != null)
           EvidencePanel(
             label: 'real AndroidKeyStore alias versions (native)',

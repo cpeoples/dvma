@@ -27,8 +27,9 @@ class _ImproperCryptoKeyGenerationScreenState
   String? _secureResult;
   String? _nativeResult;
 
-  static String _short(String hex) =>
-      hex.length <= 24 ? hex : '${hex.substring(0, 12)}...${hex.substring(hex.length - 12)}';
+  static String _short(String hex) => hex.length <= 24
+      ? hex
+      : '${hex.substring(0, 12)}...${hex.substring(hex.length - 12)}';
 
   Future<void> _runVulnerable() async {
     final r = KeyGenerationCrypto.vulnerableRoundTrip();
@@ -90,7 +91,10 @@ class _ImproperCryptoKeyGenerationScreenState
           onPressed: _runVulnerable,
         ),
         if (_vulnResult != null)
-          EvidencePanel(label: 'weak keygen (real AES-GCM)', value: _vulnResult!),
+          EvidencePanel(
+            label: 'weak keygen (real AES-GCM)',
+            value: _vulnResult!,
+          ),
         if (_nativeResult != null)
           EvidencePanel(
             label: 'real AndroidKeyStore keygen (native)',

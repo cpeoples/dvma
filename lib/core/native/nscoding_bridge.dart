@@ -34,9 +34,8 @@ class NscodingBridge {
   static Future<String?> secureCodingRoundTrip({
     required String expectedClass,
     required String attackerClass,
-  }) =>
-      invokeNativeString(_channel, isAvailable, 'secureCodingRoundTrip', {
-        'expectedClass': expectedClass,
-        'attackerClass': attackerClass,
-      });
+  }) => invokeNativeString(_channel, isAvailable, 'secureCodingRoundTrip', {
+    'expectedClass': expectedClass,
+    'attackerClass': attackerClass,
+  });
 }

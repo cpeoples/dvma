@@ -283,7 +283,7 @@
         "MASVS-CODE-4"
       ],
       "maswe": [
-        "MASWE-0087"
+        "MASWE-0050"
       ],
       "manualTest": "from a second app in the App Group, write an archive whose top-level object is an unexpected class and confirm the reader instantiates it (vulnerable); confirm the secure-coding build refuses it.",
       "rowId": "vuln_row_app_group_nssecurecoding_deserialization",
@@ -2628,7 +2628,8 @@
         "MASVS-CODE-4"
       ],
       "maswe": [
-        "MASWE-0087"
+        "MASWE-0032",
+        "MASWE-0050"
       ],
       "manualTest": "send an Intent whose Bundle stores a value under a key with a type that differs from what the privileged reader requests, and confirm the reader crashes (vulnerable); confirm the type-validating build handles it.",
       "rowId": "vuln_row_parcel_bundle_type_mismatch_dos",

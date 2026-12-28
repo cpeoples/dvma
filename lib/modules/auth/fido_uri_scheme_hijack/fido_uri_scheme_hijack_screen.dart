@@ -32,12 +32,14 @@ class _FidoUriSchemeHijackScreenState extends State<FidoUriSchemeHijackScreen> {
     await DvmaEvidence.record(
       FidoUriSchemeHijackScreen.vulnId,
       'fido-scheme-hijack',
-      native ?? 'unavailable (real PackageManager resolution runs on Android only)',
+      native ??
+          'unavailable (real PackageManager resolution runs on Android only)',
     );
 
     if (!mounted) return;
     setState(() {
-      _nativeResult = native ??
+      _nativeResult =
+          native ??
           'This is a real PackageManager scheme-resolution check; run it on the '
               'Android device to see which apps claim the fido: scheme.';
     });

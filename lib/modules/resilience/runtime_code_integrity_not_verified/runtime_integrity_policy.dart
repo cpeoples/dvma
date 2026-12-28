@@ -15,10 +15,7 @@
 library;
 
 class IntegrityDecision {
-  const IntegrityDecision({
-    required this.proceeded,
-    required this.reason,
-  });
+  const IntegrityDecision({required this.proceeded, required this.reason});
 
   final bool proceeded;
   final String reason;
@@ -53,12 +50,13 @@ class RuntimeIntegrityPolicy {
     if (liveSigningSha256 == null) {
       return const IntegrityDecision(
         proceeded: false,
-        reason: 'runtime integrity could not be measured; refusing (fail '
+        reason:
+            'runtime integrity could not be measured; refusing (fail '
             'closed)',
       );
     }
-    final ok = liveSigningSha256.toLowerCase() ==
-        pinnedSigningSha256.toLowerCase();
+    final ok =
+        liveSigningSha256.toLowerCase() == pinnedSigningSha256.toLowerCase();
     return IntegrityDecision(
       proceeded: ok,
       reason: ok

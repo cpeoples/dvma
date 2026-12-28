@@ -52,7 +52,10 @@ class SignatureGenerator {
     final r = SecureRandom('Fortuna');
     final s = KeyParameter(
       Uint8List.fromList(
-        List<int>.generate(32, (i) => (DateTime.now().microsecondsSinceEpoch >> i) & 0xff),
+        List<int>.generate(
+          32,
+          (i) => (DateTime.now().microsecondsSinceEpoch >> i) & 0xff,
+        ),
       ),
     );
     r.seed(s);
@@ -102,10 +105,12 @@ class SignatureGenerator {
     String m2,
   ) {
     // A fixed, "random-looking" nonce the buggy RNG handed out twice.
-    final k = BigInt.parse(
-      '7c3e1b9af40d2655a1c9e0b4d8f6a2731e5c4098bd6f1a3c2e7b5d9048fa1c3e6',
-      radix: 16,
-    ) % _params.n;
+    final k =
+        BigInt.parse(
+          '7c3e1b9af40d2655a1c9e0b4d8f6a2731e5c4098bd6f1a3c2e7b5d9048fa1c3e6',
+          radix: 16,
+        ) %
+        _params.n;
     return (
       sig1: _signWithNonce(m1, k),
       sig2: _signWithNonce(m2, k),
@@ -141,7 +146,9 @@ class SignatureGenerator {
     final n = _params.n;
     final z = _hashToInt(_params, message);
     // Any nonce works for the attacker; derive a deterministic non-zero one.
-    var k = (_hashToInt(_params, 'forge-nonce:$message') % (n - BigInt.one)) + BigInt.one;
+    var k =
+        (_hashToInt(_params, 'forge-nonce:$message') % (n - BigInt.one)) +
+        BigInt.one;
     final point = (_params.G * k)!;
     final r = point.x!.toBigInteger()! % n;
     final s = (_modInverse(k, n) * (z + (r * d))) % n;

@@ -54,8 +54,9 @@ class KeyGenerationCrypto {
     Uint8List ct,
     Uint8List tag,
   ) {
-    final gcm = GCMBlockCipher(AESEngine())
-      ..init(false, AEADParameters(KeyParameter(key), 128, nonce, Uint8List(0)));
+    final gcm = GCMBlockCipher(
+      AESEngine(),
+    )..init(false, AEADParameters(KeyParameter(key), 128, nonce, Uint8List(0)));
     final combined = Uint8List(ct.length + tag.length)
       ..setAll(0, ct)
       ..setAll(ct.length, tag);
@@ -135,8 +136,7 @@ class VulnKeyGenResult {
   final String recoveredPlaintext;
   final String originalPlaintext;
 
-  bool get fullyBroken =>
-      keysEqual && recoveredPlaintext == originalPlaintext;
+  bool get fullyBroken => keysEqual && recoveredPlaintext == originalPlaintext;
 }
 
 class SecureKeyGenResult {

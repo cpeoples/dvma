@@ -85,19 +85,22 @@ class _RuntimeCodeIntegrityNotVerifiedScreenState
           'actual runtime values; the pin here is set so the secure path '
           'genuinely refuses this debug-signed build.',
       children: [
-        DemoActionButton(
-          label: 'Run integrity decision',
-          onPressed: _run,
-        ),
+        DemoActionButton(label: 'Run integrity decision', onPressed: _run),
         if (_liveMeasurement != null)
           EvidencePanel(
             label: 'real runtime measurement (native)',
             value: _liveMeasurement!,
           ),
         if (_vulnResult != null)
-          EvidencePanel(label: 'vulnerable: trusts client flag', value: _vulnResult!),
+          EvidencePanel(
+            label: 'vulnerable: trusts client flag',
+            value: _vulnResult!,
+          ),
         if (_secureResult != null)
-          EvidencePanel(label: 'secure: compares real hash to pin', value: _secureResult!),
+          EvidencePanel(
+            label: 'secure: compares real hash to pin',
+            value: _secureResult!,
+          ),
       ],
     );
   }

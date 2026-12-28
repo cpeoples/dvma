@@ -39,7 +39,8 @@ class _ParcelBundleTypeMismatchDosScreenState
     if (!mounted) return;
     setState(() {
       _nativeResult =
-          native ?? 'This is a real android.os.Parcel/Bundle check; run it on '
+          native ??
+          'This is a real android.os.Parcel/Bundle check; run it on '
               'the Android device to see the framework outcome.';
     });
   }

@@ -66,7 +66,8 @@ class AppGroupUnarchiver {
       return DecodeResult(
         instantiatedClass: null,
         substituted: false,
-        reason: 'decode refused: archive class ${a.declaredClass} is not the '
+        reason:
+            'decode refused: archive class ${a.declaredClass} is not the '
             'allowed class $expectedClass (requiresSecureCoding=true)',
       );
     }

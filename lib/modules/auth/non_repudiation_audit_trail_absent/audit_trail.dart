@@ -35,9 +35,16 @@ class AuditTrail {
 
   static Uint8List _seed() {
     final r = SecureRandom('Fortuna')
-      ..seed(KeyParameter(Uint8List.fromList(
-        List<int>.generate(32, (i) => (DateTime.now().microsecondsSinceEpoch >> i) & 0xff),
-      )));
+      ..seed(
+        KeyParameter(
+          Uint8List.fromList(
+            List<int>.generate(
+              32,
+              (i) => (DateTime.now().microsecondsSinceEpoch >> i) & 0xff,
+            ),
+          ),
+        ),
+      );
     return r.nextBytes(32);
   }
 
@@ -46,7 +53,9 @@ class AuditTrail {
   Uint8List _sign(String data) {
     final signer = RSASigner(SHA256Digest(), '0609608648016503040201')
       ..init(true, PrivateKeyParameter<RSAPrivateKey>(_private));
-    return signer.generateSignature(Uint8List.fromList(utf8.encode(data))).bytes;
+    return signer
+        .generateSignature(Uint8List.fromList(utf8.encode(data)))
+        .bytes;
   }
 
   bool _verify(String data, Uint8List sig) {
@@ -82,7 +91,11 @@ class AuditTrail {
     final entries = <AuditEntry>[];
     var prevHash = 'genesis';
     for (var i = 0; i < actions.length; i++) {
-      final body = jsonEncode({'seq': i, 'action': actions[i], 'prev': prevHash});
+      final body = jsonEncode({
+        'seq': i,
+        'action': actions[i],
+        'prev': prevHash,
+      });
       final sig = _sign(body);
       final hash = _sha(body);
       entries.add(AuditEntry(body: body, signature: sig, hash: hash));
@@ -98,18 +111,34 @@ class AuditTrail {
     for (var i = 0; i < entries.length; i++) {
       final e = entries[i];
       if (!_verify(e.body, e.signature)) {
-        return ChainVerification(valid: false, brokenAt: i, reason: 'signature invalid at seq $i');
+        return ChainVerification(
+          valid: false,
+          brokenAt: i,
+          reason: 'signature invalid at seq $i',
+        );
       }
       final decoded = jsonDecode(e.body) as Map<String, dynamic>;
       if (decoded['prev'] != prevHash) {
-        return ChainVerification(valid: false, brokenAt: i, reason: 'chain link broken at seq $i (prev mismatch)');
+        return ChainVerification(
+          valid: false,
+          brokenAt: i,
+          reason: 'chain link broken at seq $i (prev mismatch)',
+        );
       }
       if (_sha(e.body) != e.hash) {
-        return ChainVerification(valid: false, brokenAt: i, reason: 'entry hash mismatch at seq $i');
+        return ChainVerification(
+          valid: false,
+          brokenAt: i,
+          reason: 'entry hash mismatch at seq $i',
+        );
       }
       prevHash = e.hash;
     }
-    return const ChainVerification(valid: true, brokenAt: -1, reason: 'all entries signed and chained');
+    return const ChainVerification(
+      valid: true,
+      brokenAt: -1,
+      reason: 'all entries signed and chained',
+    );
   }
 }
 
@@ -122,13 +151,21 @@ class AuditEntry {
   /// An attacker edits the action text in place (keeping the old signature).
   AuditEntry tamperedCopy(String newAction) {
     final decoded = jsonDecode(body) as Map<String, dynamic>;
-    final newBody = jsonEncode({'seq': decoded['seq'], 'action': newAction, 'prev': decoded['prev']});
+    final newBody = jsonEncode({
+      'seq': decoded['seq'],
+      'action': newAction,
+      'prev': decoded['prev'],
+    });
     return AuditEntry(body: newBody, signature: signature, hash: hash);
   }
 }
 
 class ChainVerification {
-  const ChainVerification({required this.valid, required this.brokenAt, required this.reason});
+  const ChainVerification({
+    required this.valid,
+    required this.brokenAt,
+    required this.reason,
+  });
   final bool valid;
   final int brokenAt;
   final String reason;

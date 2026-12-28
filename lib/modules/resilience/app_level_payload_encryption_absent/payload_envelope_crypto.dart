@@ -41,12 +41,18 @@ class PayloadEnvelopeCrypto {
       List<int>.generate(12, (i) => (i * 11 + 1) & 0xff),
     );
     final enc = GCMBlockCipher(AESEngine())
-      ..init(true, AEADParameters(KeyParameter(_appKey), 128, nonce, Uint8List(0)));
+      ..init(
+        true,
+        AEADParameters(KeyParameter(_appKey), 128, nonce, Uint8List(0)),
+      );
     final ct = enc.process(Uint8List.fromList(utf8.encode(payload)));
 
     // Backend decrypts with the shared app key.
     final dec = GCMBlockCipher(AESEngine())
-      ..init(false, AEADParameters(KeyParameter(_appKey), 128, nonce, Uint8List(0)));
+      ..init(
+        false,
+        AEADParameters(KeyParameter(_appKey), 128, nonce, Uint8List(0)),
+      );
     final recovered = utf8.decode(dec.process(ct));
 
     // A TLS-terminating observer who tampers one byte is rejected by the tag.
@@ -54,7 +60,10 @@ class PayloadEnvelopeCrypto {
     final tampered = Uint8List.fromList(ct)..[0] ^= 0xff;
     try {
       final d = GCMBlockCipher(AESEngine())
-        ..init(false, AEADParameters(KeyParameter(_appKey), 128, nonce, Uint8List(0)));
+        ..init(
+          false,
+          AEADParameters(KeyParameter(_appKey), 128, nonce, Uint8List(0)),
+        );
       d.process(tampered);
     } catch (_) {
       tamperRejected = true;

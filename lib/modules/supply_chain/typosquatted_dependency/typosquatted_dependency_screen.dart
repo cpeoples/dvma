@@ -72,8 +72,9 @@ class _TyposquattedDependencyScreenState
         ),
         if (_review != null)
           EvidencePanel(
-              label: 'lookalike vs. real names (illustrative, not this pubspec)',
-              value: _review!),
+            label: 'lookalike vs. real names (illustrative, not this pubspec)',
+            value: _review!,
+          ),
       ],
     );
   }

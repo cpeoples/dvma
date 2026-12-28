@@ -766,7 +766,7 @@ storage:
     - MASVS-STORAGE-2
     - MASVS-CODE-4
     maswe:
-    - MASWE-0087
+    - MASWE-0050
     owasp_mobile: M8
     cwe:
     - CWE-502

@@ -10,17 +10,23 @@ void main() {
     const policy = RuntimeIntegrityPolicy(pinnedSigningSha256: 'abcd1234');
 
     test('vulnerable proceeds on a mutable client flag', () {
-      expect(policy.proceedVulnerable(clientIntegrityFlag: true).proceeded,
-          isTrue);
+      expect(
+        policy.proceedVulnerable(clientIntegrityFlag: true).proceeded,
+        isTrue,
+      );
     });
 
     test('secure proceeds only when the live hash matches the pin', () {
       // Genuine build (hash equals pin) proceeds.
-      expect(policy.proceedSecure(liveSigningSha256: 'ABCD1234').proceeded,
-          isTrue);
+      expect(
+        policy.proceedSecure(liveSigningSha256: 'ABCD1234').proceeded,
+        isTrue,
+      );
       // Repackaged/re-signed build (different hash) is refused.
-      expect(policy.proceedSecure(liveSigningSha256: 'deadbeef').proceeded,
-          isFalse);
+      expect(
+        policy.proceedSecure(liveSigningSha256: 'deadbeef').proceeded,
+        isFalse,
+      );
       // No measurement -> fail closed.
       expect(policy.proceedSecure(liveSigningSha256: null).proceeded, isFalse);
     });
@@ -42,13 +48,17 @@ void main() {
     final secureBlob = ResourceObfuscation.secureResourceBlob();
 
     // strings-style scan recovers the live secret from the cleartext resource.
-    expect(ResourceObfuscation.scanForSecret(vulnBlob),
-        ResourceObfuscation.apiSecret);
+    expect(
+      ResourceObfuscation.scanForSecret(vulnBlob),
+      ResourceObfuscation.apiSecret,
+    );
     // and finds nothing in the obfuscated resource.
     expect(ResourceObfuscation.scanForSecret(secureBlob), isNull);
     // but the app still recovers it at runtime.
-    expect(ResourceObfuscation.runtimeRecover(secureBlob),
-        contains(ResourceObfuscation.apiSecret));
+    expect(
+      ResourceObfuscation.runtimeRecover(secureBlob),
+      contains(ResourceObfuscation.apiSecret),
+    );
   });
 
   test('MASWE-0025 plain log hides tamper; signed hash-chain detects it', () {

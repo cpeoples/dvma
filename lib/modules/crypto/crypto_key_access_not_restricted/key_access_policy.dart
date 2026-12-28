@@ -55,7 +55,8 @@ class KeyAccessPolicy {
     return const KeyUseResult(
       allowed: true,
       output: _protectedSecret,
-      reason: 'key has no user-authentication binding; used without any '
+      reason:
+          'key has no user-authentication binding; used without any '
           'authorization',
     );
   }

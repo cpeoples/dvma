@@ -64,7 +64,8 @@ class _AppGroupNssecurecodingDeserializationScreenState
     if (!mounted) return;
     setState(() {
       _nativeFinding = native;
-      _vulnResult = 'instantiated: ${vuln.instantiatedClass}\n'
+      _vulnResult =
+          'instantiated: ${vuln.instantiatedClass}\n'
           'attacker-substituted class: ${vuln.substituted}\n${vuln.reason}';
       _secureResult =
           'instantiated: ${secure.instantiatedClass ?? 'REFUSED'}\n${secure.reason}';
@@ -91,12 +92,19 @@ class _AppGroupNssecurecodingDeserializationScreenState
         DemoActionButton(label: 'Decode App Group archive', onPressed: _run),
         if (_nativeFinding != null)
           EvidencePanel(
-              label: 'native NSKeyedUnarchiver round-trip (real, iOS)',
-              value: _nativeFinding!),
+            label: 'native NSKeyedUnarchiver round-trip (real, iOS)',
+            value: _nativeFinding!,
+          ),
         if (_vulnResult != null)
-          EvidencePanel(label: 'requiresSecureCoding=false (substituted)', value: _vulnResult!),
+          EvidencePanel(
+            label: 'requiresSecureCoding=false (substituted)',
+            value: _vulnResult!,
+          ),
         if (_secureResult != null)
-          EvidencePanel(label: 'requiresSecureCoding=true (refused)', value: _secureResult!),
+          EvidencePanel(
+            label: 'requiresSecureCoding=true (refused)',
+            value: _secureResult!,
+          ),
       ],
     );
   }

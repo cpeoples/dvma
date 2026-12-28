@@ -139,7 +139,9 @@ void main() {
       expect(secure.instantiatedClass, isNull);
       expect(
         reader
-            .decodeSecure(const Archive(declaredClass: 'DVMASettings', payload: 'y'))
+            .decodeSecure(
+              const Archive(declaredClass: 'DVMASettings', payload: 'y'),
+            )
             .instantiatedClass,
         'DVMASettings',
       );

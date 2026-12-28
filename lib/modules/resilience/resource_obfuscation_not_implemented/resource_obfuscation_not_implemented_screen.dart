@@ -70,9 +70,15 @@ class _ResourceObfuscationNotImplementedScreenState
       children: [
         DemoActionButton(label: 'Scan both resources', onPressed: _run),
         if (_vulnResult != null)
-          EvidencePanel(label: 'cleartext resource (recovered)', value: _vulnResult!),
+          EvidencePanel(
+            label: 'cleartext resource (recovered)',
+            value: _vulnResult!,
+          ),
         if (_secureResult != null)
-          EvidencePanel(label: 'obfuscated resource (not recovered)', value: _secureResult!),
+          EvidencePanel(
+            label: 'obfuscated resource (not recovered)',
+            value: _secureResult!,
+          ),
       ],
     );
   }

@@ -863,7 +863,8 @@ platform:
     - MASVS-PLATFORM-1
     - MASVS-CODE-4
     maswe:
-    - MASWE-0087
+    - MASWE-0032
+    - MASWE-0050
     owasp_mobile: M8
     cwe:
     - CWE-502

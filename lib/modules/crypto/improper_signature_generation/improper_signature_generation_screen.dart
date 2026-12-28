@@ -34,7 +34,9 @@ class _ImproperSignatureGenerationScreenState
 
   static String _short(BigInt v) {
     final h = _hex(v);
-    return h.length <= 20 ? h : '${h.substring(0, 10)}...${h.substring(h.length - 10)}';
+    return h.length <= 20
+        ? h
+        : '${h.substring(0, 10)}...${h.substring(h.length - 10)}';
   }
 
   Future<void> _runVulnerable() async {
@@ -134,13 +136,19 @@ class _ImproperSignatureGenerationScreenState
           onPressed: _runVulnerable,
         ),
         if (_vulnResult != null)
-          EvidencePanel(label: 'real key recovery + forgery', value: _vulnResult!),
+          EvidencePanel(
+            label: 'real key recovery + forgery',
+            value: _vulnResult!,
+          ),
         DemoActionButton(
           label: 'Secure: fresh CSPRNG nonce per signature',
           onPressed: _runSecure,
         ),
         if (_secureResult != null)
-          EvidencePanel(label: 'distinct nonces -> no recovery', value: _secureResult!),
+          EvidencePanel(
+            label: 'distinct nonces -> no recovery',
+            value: _secureResult!,
+          ),
       ],
     );
   }
