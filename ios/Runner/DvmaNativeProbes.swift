@@ -47,6 +47,7 @@ enum DvmaNativeProbes {
         "dvma/webview_file",
         "dvma/automation",
         "dvma/pqc",
+        "dvma/nscoding",
     ]
 
     static func register(with messenger: FlutterBinaryMessenger) {
@@ -104,10 +105,10 @@ enum DvmaNativeProbes {
         case ("dvma/resilience", _):
             result(FlutterMethodNotImplemented)
 
-        // dvma/app_group - real iOS App Group shared-container probe
-        // Tier C promoted: on an App-Group-entitled build this does a genuine
+        // dvma/app_group - real iOS App Group shared-container probe.
+        // On an App-Group-entitled build this does a genuine
         // cross-"member" write→read through the shared container; when the
-        // entitlement is absent (default repo/simulator build) it reports WHY
+        // entitlement is absent (default repo/simulator build) it reports why
         // it is unavailable rather than faking a finding.
         case ("dvma/app_group", "sharedContainerLeak"):
             let key = (call.arguments as? [String: Any])?["key"] as? String
@@ -223,7 +224,7 @@ enum DvmaNativeProbes {
              ("dvma/otp_broadcast", _):
             result(FlutterMethodNotImplemented)
 
-        // dvma/pqc - REAL post-quantum crypto via the liboqs xcframework
+        // dvma/pqc - post-quantum crypto via the liboqs xcframework
         // (parity with Android's PqcBridge.kt). ML-KEM-768 (FIPS 203)
         // encapsulation and ML-DSA-65 (FIPS 204) signatures run in the C shim
         // (dvma_pqc_bridge_ios.c) over liboqs, so the shared secrets and
@@ -265,6 +266,23 @@ enum DvmaNativeProbes {
         case ("dvma/pqc", _):
             result(FlutterMethodNotImplemented)
 
+        // dvma/nscoding - NSSecureCoding deserialization round-trip
+        // (app_group_nssecurecoding_deserialization, CWE-502). Archives an
+        // attacker-chosen top-level class with NSKeyedArchiver, then decodes it
+        // twice: requiresSecureCoding=false instantiates the substituted class
+        // (the bug); unarchivedObject(ofClass:from:) (secure coding on) throws
+        // and refuses it. Self-contained - needs no App Group entitlement.
+        case ("dvma/nscoding", "secureCodingRoundTrip"):
+            let args = call.arguments as? [String: Any]
+            let expected = args?["expectedClass"] as? String ?? "DVMASettings"
+            let attacker = args?["attackerClass"] as? String ?? "NSArray"
+            let finding = nscodingRoundTripFinding(expected: expected,
+                                                   attacker: attacker)
+            emit("secureCodingRoundTrip", finding)
+            result(finding)
+        case ("dvma/nscoding", _):
+            result(FlutterMethodNotImplemented)
+
         default:
             result(FlutterMethodNotImplemented)
         }
@@ -276,7 +294,7 @@ enum DvmaNativeProbes {
         log.warning("resilience.\(method, privacy: .public): \(finding, privacy: .public)")
     }
 
-    // MARK: - Real resilience probes
+    // MARK: - Resilience probes
 
     /// Classic iOS jailbreak markers: known files/paths, ability to write
     /// outside the sandbox, and a suspicious `fork()` succeeding. Returns
@@ -389,7 +407,7 @@ enum DvmaNativeProbes {
             + "tampering is NOT actually detected - the resilience gap)"
     }
 
-    // MARK: - Real App Group shared-container probe (Tier C)
+    // MARK: - App Group shared-container probe
 
     /// The App Group identifier the app is (or would be) entitled to. Must match
     /// `com.apple.security.application-groups` in Runner.entitlements and the
@@ -443,7 +461,7 @@ enum DvmaNativeProbes {
         String(s.map { $0.isLetter || $0.isNumber || "._-".contains($0) ? $0 : "_" })
     }
 
-    // MARK: - Real native memory bug (C, ships in the Mach-O)
+    // MARK: - Native memory bug (C, ships in the Mach-O)
 
     /// Calls the C `dvma_unsafe_copy` (see Runner/dvma_native_memory.c) with the
     /// caller's string. That C does an unbounded `strcpy` into a 16-byte stack
@@ -457,14 +475,103 @@ enum DvmaNativeProbes {
         return String(cString: out)
     }
 
-    // MARK: - Real WKWebView local-file read (file-URL access enabled)
+    // MARK: - NSSecureCoding deserialization (CWE-502)
+
+    /// A minimal `NSSecureCoding` model standing in for the app's own App-Group
+    /// settings object - the ONLY class the reader legitimately expects.
+    @objc(DVMASettings)
+    final class DVMASettings: NSObject, NSSecureCoding {
+        static var supportsSecureCoding: Bool { true }
+        let theme: String
+        init(theme: String) { self.theme = theme }
+        func encode(with coder: NSCoder) { coder.encode(theme, forKey: "theme") }
+        required init?(coder: NSCoder) {
+            theme = coder.decodeObject(of: NSString.self, forKey: "theme") as String? ?? ""
+        }
+    }
+
+    /// NSKeyedArchiver/NSKeyedUnarchiver round-trip proving CWE-502.
+    ///
+    /// Encodes an archive whose top-level object is the attacker-chosen class
+    /// (default `NSArray` carrying a crafted element, any class other than the
+    /// expected `DVMASettings`), then decodes it two ways through Foundation:
+    ///   * Vulnerable: `NSKeyedUnarchiver(forReadingWith:)` + `requiresSecureCoding =
+    ///     false` + `decodeObject(forKey:)` instantiates whatever class the
+    ///     archive names; we report its runtime type.
+    ///   * Secure: `NSKeyedUnarchiver.unarchivedObject(ofClass: DVMASettings.self,
+    ///     from:)` forces secure coding on and refuses (throws) the mismatched
+    ///     class; we then show it still decodes a legitimate DVMASettings archive.
+    /// No App Group entitlement is required: the unsafe decode is local; the
+    /// shared container is only how an attacker would deliver the archive.
+    private static func nscodingRoundTripFinding(expected: String,
+                                                 attacker: String) -> String {
+        // NSArray is a concrete, always-available Foundation class that is not
+        // the expected DVMASettings, so decoding it under secure coding (which
+        // allows only DVMASettings) is a type mismatch.
+        let maliciousObject: NSObject = NSArray(array: ["attacker-controlled", 1337])
+        let maliciousData: Data
+        do {
+            maliciousData = try NSKeyedArchiver.archivedData(
+                withRootObject: maliciousObject, requiringSecureCoding: false)
+        } catch {
+            return "detected=false reason=archive-failed error=\(error)"
+        }
+
+        // Vulnerable decode: requiresSecureCoding = false instantiates
+        // whatever class the archive declares.
+        var vulnInstantiated = "<none>"
+        var vulnSubstituted = false
+        do {
+            let unarchiver = try NSKeyedUnarchiver(forReadingWith: maliciousData)
+            unarchiver.requiresSecureCoding = false
+            let obj = unarchiver.decodeObject(forKey: NSKeyedArchiveRootObjectKey)
+            unarchiver.finishDecoding()
+            let runtime = obj.map { String(describing: type(of: $0)) } ?? "<nil>"
+            vulnInstantiated = runtime
+            // Substituted iff the instantiated runtime class is not the expected one.
+            vulnSubstituted = !runtime.contains(expected)
+        } catch {
+            vulnInstantiated = "<decode threw: \(error)>"
+        }
+
+        // Secure decode of the same malicious archive: secure coding + an
+        // explicit allowed class refuses the mismatched top-level class.
+        var secureRefused = false
+        var secureReason = ""
+        do {
+            let obj = try NSKeyedUnarchiver.unarchivedObject(
+                ofClass: DVMASettings.self, from: maliciousData)
+            secureReason = "UNEXPECTEDLY decoded \(String(describing: obj))"
+        } catch {
+            secureRefused = true
+            // Foundation throws "value for key ... was of unexpected class".
+            secureReason = String(describing: error).replacingOccurrences(of: "\n", with: " ")
+        }
+
+        // Secure decode still allows a legitimate DVMASettings archive.
+        var secureAllowsExpected = false
+        if let legitData = try? NSKeyedArchiver.archivedData(
+            withRootObject: DVMASettings(theme: "dark"), requiringSecureCoding: true),
+           let decoded = try? NSKeyedUnarchiver.unarchivedObject(
+            ofClass: DVMASettings.self, from: legitData) {
+            secureAllowsExpected = decoded.theme == "dark"
+        }
+
+        return "detected=true NSKeyedUnarchiver round-trip. " +
+            "expectedClass=\(expected) attackerArchiveTopClass=NSArray :: " +
+            "vulnInstantiated=\(vulnInstantiated) substituted=\(vulnSubstituted) :: " +
+            "secureRefused=\(secureRefused) (\(secureReason)) :: " +
+            "secureAllowsExpected=\(secureAllowsExpected)"
+    }
+
+    // MARK: - WKWebView local-file read (file-URL access enabled)
 
     /// Retains the live WKWebView + its script-message handler for the duration
     /// of the async read (a WKWebView is deallocated, and stops running JS, if not
     /// held). Keyed by a token so concurrent runs don't clobber each other.
     private static var liveWebViews: [String: (WKWebView, DvmaExfilHandler)] = [:]
 
-    /// Builds a REAL WKWebView that serves the attacker page AND a seeded secret
+    /// Builds a WKWebView that serves the attacker page AND a seeded secret
     /// file through a custom `WKURLSchemeHandler` (scheme `dvma-app://`), so both
     /// resources share ONE web origin. The attacker page carries UNESCAPED
     /// injected content whose `fetch('secret')` therefore succeeds under the
@@ -478,7 +585,7 @@ enum DvmaNativeProbes {
                                                result: @escaping FlutterResult) {
         DispatchQueue.main.async {
             let token = UUID().uuidString
-            // Seed a REAL secret file in the app container; the scheme handler
+            // Seed a secret file in the app container; the scheme handler
             // reads it off disk on demand, so the disclosed bytes are genuine
             // on-disk contents a researcher can independently pull and diff.
             let secretURL = FileManager.default.temporaryDirectory
@@ -541,7 +648,7 @@ enum DvmaNativeProbes {
         }
     }
 
-    // MARK: - Real iOS sensitive local notification
+    // MARK: - iOS sensitive local notification
     /// Schedules a genuine `UNNotificationRequest` whose title/body carry the
     /// sensitive OTP + balance (the leak), then reads the pending/delivered
     /// content back from `UNUserNotificationCenter` and returns a report. The
@@ -580,7 +687,7 @@ enum DvmaNativeProbes {
         }
     }
 
-    // MARK: - Real iOS App Intent (lock-screen / assistant authorization)
+    // MARK: - iOS App Intent (lock-screen / assistant authorization)
 
     /// Runs the real `UnlockFrontDoorIntent.perform()` and reports the declared
     /// `authenticationPolicy` of the vulnerable vs. secure intent alongside the
@@ -691,7 +798,7 @@ enum DvmaNativeProbes {
             + "per-surface authorization)"
     }
 
-    // MARK: - Real post-quantum crypto (liboqs xcframework)
+    // MARK: - Post-quantum crypto (liboqs xcframework)
 
     /// Real ML-KEM-768 encapsulation round-trip over the liboqs C shim:
     /// keypair -> encapsulate -> decapsulate, confirming both sides derive the
@@ -829,7 +936,7 @@ enum DvmaNativeProbes {
         }
     }
 
-    // MARK: - Real external URL launch (arbitrary intent)
+    // MARK: - External URL launch (arbitrary intent)
 
     /// Opens an attacker/model-chosen URL with `UIApplication.open` and no
     /// scheme allowlist, so a non-web scheme (tel:, sms:, a custom app scheme)
@@ -847,7 +954,7 @@ enum DvmaNativeProbes {
             + "canOpenURL=\(canOpen) (no scheme allowlist - external app launch)"
     }
 
-    // MARK: - Real App Tracking Transparency state
+    // MARK: - App Tracking Transparency state
 
     /// Reports the real `ATTrackingManager` authorization status and the real
     /// IDFA. When the app tracks without ever calling

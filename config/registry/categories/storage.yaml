@@ -757,3 +757,39 @@ storage:
       tokens/PII, and drops request/response bodies before uploading.
     references:
     - 'OWASP MASTG: sensitive data in logs / diagnostics|https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0066/'
+  - id: app_group_nssecurecoding_deserialization
+    title: NSSecureCoding-Off Deserialization Across a Shared App Group
+    difficulty: medium
+    platforms:
+    - ios
+    masvs:
+    - MASVS-STORAGE-2
+    - MASVS-CODE-4
+    maswe:
+    - MASWE-0050
+    owasp_mobile: M8
+    cwe:
+    - CWE-502
+    display_tags:
+    - CWE-502
+    - MASVS-CODE-4
+    tools:
+    - frida
+    - class-dump
+    attack_inputs:
+    - crafted archive from another App Group app
+    summary: 'The app reads an archived object from a shared App Group container with NSKeyedUnarchiver and requiresSecureCoding = false, so any other app in the same App Group writes a crafted archive whose top-level class is attacker-chosen and the reader instantiates it (CWE-502 object substitution / type confusion). The secure path uses requiresSecureCoding = true with an explicit allowed class and refuses any other top-level class.'
+    manual_test: >-
+      from a second app in the App Group, write an archive whose top-level
+      object is an unexpected class and confirm the reader instantiates it
+      (vulnerable); confirm the secure-coding build refuses it.
+    detail: >-
+      Reading NSKeyedUnarchiver data from a shared App Group container with
+      secure coding disabled lets a co-group app substitute the top-level class.
+      The module models the archive and reader: the vulnerable decode
+      instantiates the attacker class (NSInvocation); the secure decode sets
+      requiresSecureCoding = true with an explicit allowed class and refuses any
+      archive whose top-level class is not the expected one, while still
+      decoding the legitimate class.
+    references:
+    - 'Apple: NSSecureCoding and unarchiving untrusted data; Chrome WidgetKit App Group deserialization (2026)|https://developer.apple.com/documentation/foundation/nssecurecoding'

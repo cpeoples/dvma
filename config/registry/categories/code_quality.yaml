@@ -184,3 +184,41 @@ code_quality:
       On a device both run real compiled C in libdvma_native.so, inspectable with
       Ghidra/gdb/frida, and report what was clobbered; off-device the strcpy falls
       back to an offline model so the demo stays testable.
+  - id: compiler_security_features_not_used
+    title: Compiler Security Features Not Used (PIE/RELRO/canary/FORTIFY)
+    difficulty: medium
+    platforms:
+    - android
+    masvs:
+    - MASVS-CODE-2
+    mastg_v2:
+    - MASTG-TEST-0224
+    maswe:
+    - MASWE-0045
+    owasp_mobile: M7
+    cwe:
+    - CWE-693
+    display_tags:
+    - MASWE-0045
+    - CWE-693
+    - MASVS-CODE-2
+    tools:
+    - checksec
+    - readelf
+    - r2
+    attack_inputs:
+    - the shipped native .so
+    summary: 'Android-only: the module reads the ELF of the shipped libdvma_native.so on the device (ET_DYN for PIE, PT_GNU_RELRO, __stack_chk_fail, FORTIFY _chk wrappers) and reports which compiler/linker exploit mitigations are actually present, read from the binary bytes, then evaluates them against the hardened expectation. There is no ELF parity on iOS (ARC is the iOS analogue), so this module does not display on iOS.'
+    manual_test: >-
+      run checksec/readelf over lib/<abi>/libdvma_native.so and confirm the PIE,
+      RELRO, stack-canary, and FORTIFY flags; compare to the on-device verdict.
+    detail: >-
+      Compilers and linkers provide exploit mitigations - PIE for ASLR, RELRO +
+      BIND_NOW for a read-only GOT, the stack-smashing protector for stack
+      canaries, and FORTIFY_SOURCE for bounds-checked libc wrappers. This module
+      reads the real ELF of the shipped native library on the Pixel and reports
+      which are present, read directly from the binary bytes, then flags any
+      that are missing as making native code more exploitable. ELF introspection
+      has no iOS parity, so the module is Android-only.
+    references:
+    - 'OWASP MASWE-0045 - compiler-provided security features; Android NDK hardening (PIE/RELRO/FORTIFY)|https://mas.owasp.org/MASWE/'

@@ -324,3 +324,121 @@ resilience:
       clone), where a co-hosted attacker process shares its runtime and can
       read its memory and files. It reads the real container indicators via the
       native probe, then runs regardless; the missing control is the weakness.
+  - id: runtime_code_integrity_not_verified
+    title: Runtime Code Integrity Not Verified
+    difficulty: hard
+    masvs:
+    - MASVS-RESILIENCE-3
+    mastg_v2:
+    - MASTG-TEST-0224
+    maswe:
+    - MASWE-0058
+    owasp_mobile: M7
+    cwe:
+    - CWE-353
+    - CWE-494
+    display_tags:
+    - MASWE-0058
+    - CWE-494
+    - MASVS-RESILIENCE-3
+    tools:
+    - apktool
+    - jadx
+    - frida
+    tools_android:
+    - apksigner
+    attack_inputs:
+    - repackaged / re-signed build
+    summary: 'The app performs a privileged action without ever verifying its own running code is the genuine, unmodified build. The vulnerable path gates only on a mutable client flag, so a repackaged, re-signed build sets it true and proceeds. The secure path consults the runtime signing-certificate hash (measured natively) and proceeds only if it matches a pinned known-good value, so a re-signed build with a different signing cert is refused. Distinct from anti_tampering_integrity_bypass (which bypasses a check that exists): here the runtime integrity verification is absent.'
+    manual_test: >-
+      repackage and re-sign the APK, flip the client integrity flag, and confirm
+      the vulnerable build proceeds; confirm the secure build refuses because
+      the live signing hash no longer matches the pin.
+    detail: >-
+      Code that performs security-sensitive actions should verify at runtime
+      that it is the genuine, unmodified build. This app never does: the
+      vulnerable path trusts a client-side boolean that a repackaged build sets
+      true. The secure path consults the real runtime signing-certificate
+      SHA-256 (and the APK size / sampled digest) measured by the native probe
+      and proceeds only when it matches a pinned known-good value, so a
+      repackaged, re-signed build (different signing certificate) is refused.
+      This is the absence-of-verification weakness, distinct from bypassing a
+      check that is present.
+    references:
+    - 'OWASP MASVS-RESILIENCE-3 - impede comprehension/ integrity; MASTG anti-tampering tests|https://mas.owasp.org/MASTG/'
+  - id: app_level_payload_encryption_absent
+    title: No Application-Level Payload Encryption
+    difficulty: medium
+    masvs:
+    - MASVS-NETWORK-1
+    - MASVS-CRYPTO-2
+    mastg_v2:
+    - MASTG-TEST-0235
+    maswe:
+    - MASWE-0062
+    owasp_mobile: M7
+    cwe:
+    - CWE-319
+    - CWE-311
+    display_tags:
+    - MASWE-0062
+    - CWE-311
+    - MASVS-NETWORK-1
+    tools:
+    - mitmproxy
+    - Burp Suite
+    attack_inputs:
+    - TLS-terminating proxy / interception CA
+    summary: 'The app sends a sensitive payload relying only on TLS, so anyone who terminates TLS (a corporate MITM proxy, an interception CA, a compromised CDN edge, a logging middlebox) reads the body verbatim. The vulnerable path shows the literal plaintext an on-path observer logs after TLS termination. The secure path wraps the payload in a real AES-256-GCM application-layer envelope under a key shared out of band with the backend, so the observer sees only ciphertext, the backend decrypts it, and any tamper is rejected by the GCM tag.'
+    manual_test: >-
+      intercept the request with a trusted MITM CA and confirm the body is
+      cleartext (vulnerable); confirm the secure build ships only an AEAD
+      envelope the proxy cannot read.
+    detail: >-
+      Transport security protects data only to the TLS endpoint. If that
+      endpoint is a proxy, interception CA, CDN edge, or middlebox, the body is
+      exposed. This app relies on TLS alone, so a TLS-terminating observer reads
+      the card data. The secure path adds a real AES-256-GCM application-layer
+      envelope keyed out of band with the backend, so the payload is ciphertext
+      on the wire regardless of who terminates TLS, the backend decrypts it, and
+      the GCM tag rejects any tamper.
+    references:
+    - 'OWASP MASWE-0062 - application-level payload encryption; defense in depth beyond TLS|https://mas.owasp.org/MASWE/'
+  - id: resource_obfuscation_not_implemented
+    title: Resource Obfuscation Not Implemented
+    difficulty: easy
+    masvs:
+    - MASVS-RESILIENCE-3
+    mastg_v2:
+    - MASTG-TEST-0214
+    maswe:
+    - MASWE-0060
+    owasp_mobile: M7
+    cwe:
+    - CWE-312
+    - CWE-316
+    display_tags:
+    - MASWE-0060
+    - CWE-312
+    - MASVS-RESILIENCE-3
+    tools:
+    - strings
+    - apktool
+    - jadx
+    attack_inputs:
+    - strings / grep over the package
+    summary: 'A sensitive API secret is shipped in cleartext inside the app resources, so a trivial strings scan of the package recovers it with no reverse engineering. The module runs a strings-style scan: it recovers the live secret from the vulnerable resource, and finds only high-entropy bytes in the secure resource, which stores the secret encrypted at rest under a runtime-derived key while the app still recovers it at runtime.'
+    manual_test: >-
+      run `strings`/apktool over the package and recover the secret from the
+      cleartext resource; confirm the obfuscated resource yields only
+      high-entropy bytes.
+    detail: >-
+      Secrets must not ship as cleartext resources. This app places an API
+      secret in a cleartext resource, so a strings scan recovers it instantly.
+      The module demonstrates this with a strings-style scan that recovers the
+      secret from the vulnerable resource and fails on the secure resource,
+      which stores only the secret encrypted at rest under a key derived at
+      runtime - the app still recovers it at runtime, but no cleartext secret
+      ships in the package. A production build would AEAD-encrypt and pack.
+    references:
+    - 'OWASP MASWE-0060 - resource obfuscation; MASTG storage/strings tests|https://mas.owasp.org/MASTG/'

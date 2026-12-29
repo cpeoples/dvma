@@ -42,6 +42,24 @@
             android:taskAffinity="com.dvma"
             android:allowTaskReparenting="true" />
 
+        <!-- fido_uri_scheme_hijack (CVE-2024-9956 class): this unprivileged app
+             registers the custom `fido:` scheme, so a FIDO handoff routed via
+             startActivity(ACTION_VIEW fido:) can be resolved to this attacker
+             activity instead of the OS Credential Manager. DVMA's probe reads
+             the real PackageManager resolver set, which includes this claimant
+             once the companion app is installed. -->
+        <activity
+            android:name=".FidoRelayActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fido" />
+            </intent-filter>
+        </activity>
+
+
         <!-- Long-running service that holds the runtime OtpLeakReceiver. -->        <service
             android:name=".OtpHarvestService"
             android:exported="false"

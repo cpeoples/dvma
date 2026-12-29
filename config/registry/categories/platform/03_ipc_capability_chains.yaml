@@ -854,3 +854,40 @@ platform:
       re-validates the bookmark scope before the sink.
     references:
     - 'Apple App Intents + associated domains: authorization must be re-checked per hop|https://developer.apple.com/documentation/appintents'
+  - id: parcel_bundle_type_mismatch_dos
+    title: Parcel/Bundle Type-Mismatch Deserialization DoS
+    difficulty: medium
+    platforms:
+    - android
+    masvs:
+    - MASVS-PLATFORM-1
+    - MASVS-CODE-4
+    maswe:
+    - MASWE-0032
+    - MASWE-0050
+    owasp_mobile: M8
+    cwe:
+    - CWE-502
+    - CWE-248
+    display_tags:
+    - CWE-502
+    - MASVS-PLATFORM-1
+    tools:
+    - frida
+    - adb
+    attack_inputs:
+    - Bundle with a mismatched stored value type
+    summary: 'A component reads a typed extra from a Bundle received across IPC and trusts the declared type, so an attacker crafts a Bundle whose stored value type does not match the requested type and unparceling throws an unchecked exception. When the reader is a privileged process that eagerly deserializes attacker extras, the throw crashes it - a denial of service (MobiSys 2026 Bundle-mismatch class). The secure reader validates the stored type and returns null on mismatch instead of throwing.'
+    manual_test: >-
+      send an Intent whose Bundle stores a value under a key with a type that
+      differs from what the privileged reader requests, and confirm the reader
+      crashes (vulnerable); confirm the type-validating build handles it.
+    detail: >-
+      Lazy Bundle deserialization throws when the stored value type differs from
+      the requested type. A privileged reader that unparcels attacker extras
+      without guarding the type crashes on the mismatch, a denial of service.
+      The module models a Bundle with a mismatched stored type: the vulnerable
+      privileged read throws (process would terminate); the secure read checks
+      the stored type first and returns null with a reason instead of throwing.
+    references:
+    - 'Bundle/Parcel type-confusion DoS against privileged Android components (MobiSys 2026)|https://www.sigmobile.org/mobisys/2026/'

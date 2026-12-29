@@ -6,10 +6,10 @@
 # NO detectable PQC code, and classical public-key crypto (RSA/ECDH/ECDSA) is
 # quantum-vulnerable to "harvest now, decrypt later" and signature forgery once
 # a cryptographically relevant quantum computer (CRQC) exists. Each module runs
-# the REAL classical primitive on-device (genuine keypairs/handshakes, not
-# simulated) as the vulnerable path, and the REAL NIST PQC primitive (ML-KEM
+# the classical primitive on-device (genuine keypairs/handshakes, not
+# simulated) as the vulnerable path, and the NIST PQC primitive (ML-KEM
 # FIPS 203 / ML-DSA FIPS 204, via the liboqs native binding) as the secure
-# comparison path. Nothing here is mocked.
+# comparison path.
 
 quantum:
   title: Quantum-Vulnerable Cryptography (PQC Readiness)

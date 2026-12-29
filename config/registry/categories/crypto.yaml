@@ -342,3 +342,170 @@ crypto:
       keypair and shows that v1.5 padding produces structurally weaker,
       oracle-exposed ciphertext, while the secure path uses RSA-OAEP, whose
       randomized, non-malleable padding closes the oracle.
+  - id: improper_signature_generation
+    title: Improper Signature Generation (ECDSA nonce reuse -> key recovery)
+    difficulty: hard
+    masvs:
+    - MASVS-CRYPTO-1
+    - MASVS-CRYPTO-2
+    mastg_v2:
+    - MASTG-TEST-0204
+    maswe:
+    - MASWE-0010
+    owasp_mobile: M10
+    cwe:
+    - CWE-347
+    - CWE-320
+    - CWE-330
+    display_tags:
+    - CWE-347
+    - CWE-320
+    - MASVS-CRYPTO-1
+    tools:
+    - frida
+    - python (ecdsa)
+    - sagemath
+    attack_inputs:
+    - two signatures sharing a nonce
+    summary: 'The app generates ECDSA signatures with a broken nonce source that reuses the per-signature nonce k across two messages. This is a real cryptographic break: from two signatures that share k (identical r) an attacker solves k = (z1-z2)/(s1-s2) and then the long-term private key d = (s1*k - z1)/r (mod n), with no access to the key. The module performs genuine P-256 ECDSA by hand, recovers d, and forges a signature on an attacker-chosen message that a real ECDSA verifier accepts under the victim public key. The secure path draws a fresh CSPRNG nonce per signature (distinct r), so no recovery is possible.'
+    manual_test: >-
+      capture two signatures from the app and confirm the r value is identical
+      (nonce reuse); recover the private key with the standard
+      k=(z1-z2)/(s1-s2), d=(s1*k-z1)/r equations and forge a valid signature
+      the real verifier accepts.
+    detail: >-
+      ECDSA security depends on the per-signature nonce k being unique and
+      secret. This build signs with a faulty nonce source that hands out the
+      same k for two different messages, so both signatures share the same r.
+      From that an attacker recovers the nonce k = (z1 - z2) / (s1 - s2) mod n
+      and then the long-term private key d = (s1*k - z1) / r mod n, using only
+      public information and the two signatures. The module implements real
+      secp256r1 ECDSA with pointycastle field/point arithmetic: it recovers d
+      (and proves recovered d equals the real d), then forges a signature on an
+      attacker-chosen message that pointycastle's real ECDSA verifier accepts
+      under the victim public key. The secure path uses the library signer, which
+      draws a fresh CSPRNG nonce per signature, so the two r values differ and
+      the key cannot be recovered.
+    references:
+    - 'SEC1 / FIPS 186-4 ECDSA; nonce-reuse key recovery (classic: PS3/Sony ECDSA, Android SecureRandom CVE-2013-7372)|https://web.archive.org/web/2011/https://www.bbc.com/news/technology-12116051'
+  - id: improper_crypto_key_generation
+    title: Improper Cryptographic Key Generation (reproducible low-entropy key)
+    difficulty: medium
+    masvs:
+    - MASVS-CRYPTO-1
+    - MASVS-CRYPTO-2
+    mastg_v2:
+    - MASTG-TEST-0204
+    - MASTG-TEST-0208
+    maswe:
+    - MASWE-0013
+    owasp_mobile: M10
+    cwe:
+    - CWE-331
+    - CWE-332
+    - CWE-336
+    display_tags:
+    - CWE-331
+    - CWE-336
+    - MASVS-CRYPTO-1
+    tools:
+    - frida
+    - jadx
+    - python
+    attack_inputs:
+    - known / brute-forced PRNG seed
+    summary: 'The AES-256 key is derived from a non-cryptographic PRNG (dart:math Random) seeded with a fixed, guessable value, so the key is fully reproducible. The module encrypts a secret with real AES-GCM, then an attacker who knows only the seed regenerates the identical key bytes and decrypts the ciphertext - proven by equal key bytes and recovered plaintext. On-device the native panel mints a real AndroidKeyStore AES-256 key whose material never leaves the keystore. The secure path keys from a CSPRNG, so regeneration yields a different key and the GCM tag check rejects it.'
+    manual_test: >-
+      jadx/frida the keygen and recover the seed; regenerate the key offline and
+      decrypt captured ciphertext to confirm the key is reproducible.
+    detail: >-
+      Cryptographic keys must come from a cryptographically secure random
+      source. This build derives a 256-bit AES key from dart:math Random seeded
+      with a fixed, low-entropy value, so the entire key is reproducible by
+      anyone who knows or brute-forces the seed. The module encrypts a card
+      number with real AES-GCM, then regenerates the key from the seed alone and
+      decrypts the ciphertext, proving the break with equal key bytes and the
+      recovered plaintext. The secure path keys from Random.secure() (and,
+      on-device, mints a hardware-backed AndroidKeyStore key whose bytes are
+      non-exportable), so an attacker cannot reproduce the key and the GCM tag
+      verification rejects the wrong key.
+    references:
+    - 'MASTG key-management tests; Android insecure SecureRandom (CVE-2013-7372) and dart:math Random non-CSPRNG guidance|https://mas.owasp.org/MASTG/'
+  - id: crypto_key_access_not_restricted
+    title: Cryptographic Key Access Not Restricted (no user-auth binding)
+    difficulty: medium
+    masvs:
+    - MASVS-CRYPTO-2
+    - MASVS-AUTH-2
+    mastg_v2:
+    - MASTG-TEST-0208
+    maswe:
+    - MASWE-0016
+    owasp_mobile: M10
+    cwe:
+    - CWE-522
+    - CWE-269
+    display_tags:
+    - CWE-522
+    - MASVS-CRYPTO-2
+    tools:
+    - frida
+    - adb
+    attack_inputs:
+    - in-app code path reaching the key
+    summary: 'A key that authorizes payments is created with no user-authentication binding, so any in-app code path uses it the moment the device is unlocked - no biometric, no per-use authorization. The vulnerable path uses the key and leaks the protected operation with zero auth; the secure path requires a fresh authentication token bound to this exact key (the app-level equivalent of setUserAuthenticationRequired), refusing no-token and expired-token use. On-device the native panel arms a real AndroidKeyStore key with setUserAuthenticationRequired(true).'
+    manual_test: >-
+      invoke the key-protected operation with no authentication and confirm it
+      succeeds (vulnerable); confirm the secure build refuses unless a fresh,
+      key-bound auth is presented.
+    detail: >-
+      A key protecting a sensitive operation must restrict who and what can use
+      it. This build creates the key with no user-authentication binding, so the
+      protected operation runs for any caller once the device is unlocked. The
+      vulnerable path demonstrates the key being used with zero authorization.
+      The secure path requires a fresh authentication token bound to this exact
+      key alias and refuses a missing or expired token, the app-level analogue
+      of AndroidKeyStore setUserAuthenticationRequired(true) /
+      kSecAccessControl. On-device the native panel mints a real
+      AndroidKeyStore key with the user-auth restriction and reports whether the
+      device could arm it.
+    references:
+    - 'OWASP MASTG - Testing Key Management; AndroidKeyStore setUserAuthenticationRequired|https://mas.owasp.org/MASTG/'
+  - id: crypto_key_rotation_absent
+    title: Cryptographic Key Rotation Not Implemented
+    difficulty: medium
+    masvs:
+    - MASVS-CRYPTO-2
+    mastg_v2:
+    - MASTG-TEST-0208
+    maswe:
+    - MASWE-0015
+    owasp_mobile: M10
+    cwe:
+    - CWE-320
+    - CWE-324
+    display_tags:
+    - CWE-320
+    - MASVS-CRYPTO-2
+    tools:
+    - frida
+    - adb
+    attack_inputs:
+    - one leaked long-lived key
+    summary: 'The app wraps records under a single static key that is never rotated, so one leaked key decrypts every record ever written. The vulnerable path wraps two epochs of data with real AES-GCM under one key and a single leaked key decrypts both. The secure path versions keys: each record is tagged with the wrapping key version, rotation mints a fresh current key, and a leaked old key decrypts only its own epoch and genuinely fails the GCM tag check on newer records, containing the compromise. On-device the native panel maintains real AndroidKeyStore versioned aliases.'
+    manual_test: >-
+      leak the single static key and confirm it decrypts records from every
+      epoch (vulnerable); confirm the versioned build contains a leaked old key
+      to its own epoch only.
+    detail: >-
+      Long-lived keys should be rotated so that a single compromise does not
+      expose all data forever. This build wraps records under one static key
+      that never changes, so leaking it decrypts the entire history. The
+      vulnerable path proves this with real AES-GCM: one leaked key decrypts both
+      epochs. The secure path versions keys - each record carries the key version
+      that wrapped it, rotation mints a fresh key, and a leaked old key decrypts
+      only records from its own epoch while the GCM tag check rejects it on
+      newer records. On-device the native panel contrasts a single static
+      AndroidKeyStore alias against versioned aliases.
+    references:
+    - 'OWASP MASVS-CRYPTO-2 - key rotation; MASTG key-management tests|https://mas.owasp.org/MASTG/'

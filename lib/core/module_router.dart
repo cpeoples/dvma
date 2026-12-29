@@ -46,12 +46,14 @@ import '../modules/auth/credential_provider_release_authorization/credential_pro
 import '../modules/auth/cross_app_otp_credential_leak/cross_app_otp_credential_leak_screen.dart';
 import '../modules/auth/deeplink_authentication_bypass/deeplink_authentication_bypass_screen.dart';
 import '../modules/auth/developer_backdoor/developer_backdoor_screen.dart';
+import '../modules/auth/fido_uri_scheme_hijack/fido_uri_scheme_hijack_screen.dart';
 import '../modules/auth/identity_credential_presentation_binding/identity_credential_presentation_binding_screen.dart';
 import '../modules/auth/insecure_biometric_prompt/insecure_biometric_prompt_screen.dart';
 import '../modules/auth/insecure_credential_manager/insecure_credential_manager_screen.dart';
 import '../modules/auth/insecure_password_reset_token/insecure_password_reset_token_screen.dart';
 import '../modules/auth/jwt_vulnerabilities/jwt_vulnerabilities_screen.dart';
 import '../modules/auth/multi_account_isolation_failure/multi_account_isolation_failure_screen.dart';
+import '../modules/auth/non_repudiation_audit_trail_absent/non_repudiation_audit_trail_absent_screen.dart';
 import '../modules/auth/oauth_misconfiguration/oauth_misconfiguration_screen.dart';
 import '../modules/auth/passkey_assertion_replay_signcount/passkey_assertion_replay_signcount_screen.dart';
 import '../modules/auth/passkey_challenge_reuse/passkey_challenge_reuse_screen.dart';
@@ -67,15 +69,20 @@ import '../modules/auth/passkey_weak_attestation/passkey_weak_attestation_screen
 import '../modules/auth/username_enumeration/username_enumeration_screen.dart';
 import '../modules/auth/weak_password_policy/weak_password_policy_screen.dart';
 import '../modules/auth/weak_session_management/weak_session_management_screen.dart';
+import '../modules/code_quality/compiler_security_features_not_used/compiler_security_features_not_used_screen.dart';
 import '../modules/code_quality/debuggable_release_build/debuggable_release_build_screen.dart';
 import '../modules/code_quality/native_code_memory_bugs/native_code_memory_bugs_screen.dart';
 import '../modules/code_quality/no_obfuscation/no_obfuscation_screen.dart';
 import '../modules/code_quality/verbose_error_handling/verbose_error_handling_screen.dart';
 import '../modules/code_quality/vulnerable_dependencies/vulnerable_dependencies_screen.dart';
+import '../modules/crypto/crypto_key_access_not_restricted/crypto_key_access_not_restricted_screen.dart';
+import '../modules/crypto/crypto_key_rotation_absent/crypto_key_rotation_absent_screen.dart';
 import '../modules/crypto/custom_crypto_implementation/custom_crypto_implementation_screen.dart';
 import '../modules/crypto/device_secure_lock_not_enforced/device_secure_lock_not_enforced_screen.dart';
 import '../modules/crypto/hardcoded_keys_ivs/hardcoded_keys_ivs_screen.dart';
+import '../modules/crypto/improper_crypto_key_generation/improper_crypto_key_generation_screen.dart';
 import '../modules/crypto/improper_mac_verification/improper_mac_verification_screen.dart';
+import '../modules/crypto/improper_signature_generation/improper_signature_generation_screen.dart';
 import '../modules/crypto/improper_signature_verification/improper_signature_verification_screen.dart';
 import '../modules/crypto/insecure_random/insecure_random_screen.dart';
 import '../modules/crypto/rsa_no_oaep_padding/rsa_no_oaep_padding_screen.dart';
@@ -104,8 +111,10 @@ import '../modules/native_bridge/webview_safe_browsing_disabled/webview_safe_bro
 import '../modules/native_bridge/webview_sop_csp_disabled/webview_sop_csp_disabled_screen.dart';
 import '../modules/native_bridge/webview_url_loading_policy_confusion/webview_url_loading_policy_confusion_screen.dart';
 import '../modules/network/accept_all_trust_manager/accept_all_trust_manager_screen.dart';
+import '../modules/network/certificate_transparency_not_enforced/certificate_transparency_not_enforced_screen.dart';
 import '../modules/network/cleartext_traffic_allowed/cleartext_traffic_allowed_screen.dart';
 import '../modules/network/insecure_webview_networking/insecure_webview_networking_screen.dart';
+import '../modules/network/overbroad_trust_anchor_pinning/overbroad_trust_anchor_pinning_screen.dart';
 import '../modules/network/ssl_pinning_bypass/ssl_pinning_bypass_screen.dart';
 import '../modules/network/weak_tls_config/weak_tls_config_screen.dart';
 import '../modules/platform/accessibility_service_privilege_abuse/accessibility_service_privilege_abuse_screen.dart';
@@ -154,6 +163,7 @@ import '../modules/platform/notification_listener_authorization_bypass/notificat
 import '../modules/platform/ordered_broadcast_result_injection/ordered_broadcast_result_injection_screen.dart';
 import '../modules/platform/over_privileged_permissions/over_privileged_permissions_screen.dart';
 import '../modules/platform/overlay_phishing/overlay_phishing_screen.dart';
+import '../modules/platform/parcel_bundle_type_mismatch_dos/parcel_bundle_type_mismatch_dos_screen.dart';
 import '../modules/platform/pending_intent_hijacking/pending_intent_hijacking_screen.dart';
 import '../modules/platform/pendingintent_provenance_confusion/pendingintent_provenance_confusion_screen.dart';
 import '../modules/platform/persistable_uri_grant_abuse/persistable_uri_grant_abuse_screen.dart';
@@ -192,13 +202,17 @@ import '../modules/quantum/quantum_vulnerable_signature/quantum_vulnerable_signa
 import '../modules/resilience/anti_debugging_bypass/anti_debugging_bypass_screen.dart';
 import '../modules/resilience/anti_tampering_integrity_bypass/anti_tampering_integrity_bypass_screen.dart';
 import '../modules/resilience/app_attestation_absent/app_attestation_absent_screen.dart';
+import '../modules/resilience/app_level_payload_encryption_absent/app_level_payload_encryption_absent_screen.dart';
 import '../modules/resilience/device_attestation_absent/device_attestation_absent_screen.dart';
 import '../modules/resilience/emulator_detection_bypass/emulator_detection_bypass_screen.dart';
 import '../modules/resilience/frida_detection_bypass/frida_detection_bypass_screen.dart';
 import '../modules/resilience/malware_detection_absent/malware_detection_absent_screen.dart';
+import '../modules/resilience/resource_obfuscation_not_implemented/resource_obfuscation_not_implemented_screen.dart';
 import '../modules/resilience/root_jailbreak_detection_bypass/root_jailbreak_detection_bypass_screen.dart';
+import '../modules/resilience/runtime_code_integrity_not_verified/runtime_code_integrity_not_verified_screen.dart';
 import '../modules/resilience/toctou_race_condition/toctou_race_condition_screen.dart';
 import '../modules/resilience/virtualization_detection_absent/virtualization_detection_absent_screen.dart';
+import '../modules/storage/app_group_nssecurecoding_deserialization/app_group_nssecurecoding_deserialization_screen.dart';
 import '../modules/storage/auth_state_rollback_restore/auth_state_rollback_restore_screen.dart';
 import '../modules/storage/backup_archive_integrity_tampering/backup_archive_integrity_tampering_screen.dart';
 import '../modules/storage/clipboard_leakage/clipboard_leakage_screen.dart';
@@ -253,6 +267,8 @@ class ModuleRouter {
         _buildScreenshotTaskswitcherLeakageScreen,
     'sensitive_data_in_crash_reports': _buildSensitiveDataInCrashReportsScreen,
     'sensitive_data_in_logs': _buildSensitiveDataInLogsScreen,
+    'app_group_nssecurecoding_deserialization':
+        _buildAppGroupNssecurecodingDeserializationScreen,
     'auth_state_rollback_restore': _buildAuthStateRollbackRestoreScreen,
     'keyboard_cache_autofill_leakage': _buildKeyboardCacheAutofillLeakageScreen,
     'keychain_keystore_misuse': _buildKeychainKeystoreMisuseScreen,
@@ -269,14 +285,19 @@ class ModuleRouter {
     'sensitive_data_in_memory': _buildSensitiveDataInMemoryScreen,
     'hardcoded_keys_ivs': _buildHardcodedKeysIvsScreen,
     'weak_algorithms': _buildWeakAlgorithmsScreen,
+    'crypto_key_access_not_restricted':
+        _buildCryptoKeyAccessNotRestrictedScreen,
+    'crypto_key_rotation_absent': _buildCryptoKeyRotationAbsentScreen,
     'custom_crypto_implementation': _buildCustomCryptoImplementationScreen,
     'device_secure_lock_not_enforced': _buildDeviceSecureLockNotEnforcedScreen,
+    'improper_crypto_key_generation': _buildImproperCryptoKeyGenerationScreen,
     'improper_mac_verification': _buildImproperMacVerificationScreen,
     'insecure_random': _buildInsecureRandomScreen,
     'rsa_no_oaep_padding': _buildRsaNoOaepPaddingScreen,
     'unauthenticated_encryption_malleable_ciphertext':
         _buildUnauthenticatedEncryptionMalleableCiphertextScreen,
     'weak_key_derivation': _buildWeakKeyDerivationScreen,
+    'improper_signature_generation': _buildImproperSignatureGenerationScreen,
     'improper_signature_verification':
         _buildImproperSignatureVerificationScreen,
     'harvest_now_decrypt_later': _buildHarvestNowDecryptLaterScreen,
@@ -294,6 +315,8 @@ class ModuleRouter {
     'insecure_password_reset_token': _buildInsecurePasswordResetTokenScreen,
     'jwt_vulnerabilities': _buildJwtVulnerabilitiesScreen,
     'multi_account_isolation_failure': _buildMultiAccountIsolationFailureScreen,
+    'non_repudiation_audit_trail_absent':
+        _buildNonRepudiationAuditTrailAbsentScreen,
     'passkey_credential_exfiltration':
         _buildPasskeyCredentialExfiltrationScreen,
     'passkey_credential_management_authz':
@@ -308,6 +331,7 @@ class ModuleRouter {
         _buildCredentialProviderHardwareKeyRelayScreen,
     'credential_provider_release_authorization':
         _buildCredentialProviderReleaseAuthorizationScreen,
+    'fido_uri_scheme_hijack': _buildFidoUriSchemeHijackScreen,
     'identity_credential_presentation_binding':
         _buildIdentityCredentialPresentationBindingScreen,
     'oauth_misconfiguration': _buildOauthMisconfigurationScreen,
@@ -322,8 +346,11 @@ class ModuleRouter {
         _buildPasskeyUserVerificationBypassScreen,
     'cleartext_traffic_allowed': _buildCleartextTrafficAllowedScreen,
     'accept_all_trust_manager': _buildAcceptAllTrustManagerScreen,
+    'certificate_transparency_not_enforced':
+        _buildCertificateTransparencyNotEnforcedScreen,
     'insecure_webview_networking': _buildInsecureWebviewNetworkingScreen,
     'weak_tls_config': _buildWeakTlsConfigScreen,
+    'overbroad_trust_anchor_pinning': _buildOverbroadTrustAnchorPinningScreen,
     'ssl_pinning_bypass': _buildSslPinningBypassScreen,
     'activity_alias_exposure': _buildActivityAliasExposureScreen,
     'missing_flag_secure': _buildMissingFlagSecureScreen,
@@ -367,6 +394,7 @@ class ModuleRouter {
     'ordered_broadcast_result_injection':
         _buildOrderedBroadcastResultInjectionScreen,
     'overlay_phishing': _buildOverlayPhishingScreen,
+    'parcel_bundle_type_mismatch_dos': _buildParcelBundleTypeMismatchDosScreen,
     'platform_version_security_fallback':
         _buildPlatformVersionSecurityFallbackScreen,
     'qr_code_injection': _buildQrCodeInjectionScreen,
@@ -428,9 +456,15 @@ class ModuleRouter {
     'debuggable_release_build': _buildDebuggableReleaseBuildScreen,
     'no_obfuscation': _buildNoObfuscationScreen,
     'verbose_error_handling': _buildVerboseErrorHandlingScreen,
+    'compiler_security_features_not_used':
+        _buildCompilerSecurityFeaturesNotUsedScreen,
     'vulnerable_dependencies': _buildVulnerableDependenciesScreen,
     'native_code_memory_bugs': _buildNativeCodeMemoryBugsScreen,
+    'resource_obfuscation_not_implemented':
+        _buildResourceObfuscationNotImplementedScreen,
     'app_attestation_absent': _buildAppAttestationAbsentScreen,
+    'app_level_payload_encryption_absent':
+        _buildAppLevelPayloadEncryptionAbsentScreen,
     'device_attestation_absent': _buildDeviceAttestationAbsentScreen,
     'emulator_detection_bypass': _buildEmulatorDetectionBypassScreen,
     'malware_detection_absent': _buildMalwareDetectionAbsentScreen,
@@ -440,6 +474,8 @@ class ModuleRouter {
     'anti_debugging_bypass': _buildAntiDebuggingBypassScreen,
     'anti_tampering_integrity_bypass': _buildAntiTamperingIntegrityBypassScreen,
     'frida_detection_bypass': _buildFridaDetectionBypassScreen,
+    'runtime_code_integrity_not_verified':
+        _buildRuntimeCodeIntegrityNotVerifiedScreen,
     'toctou_race_condition': _buildToctouRaceConditionScreen,
     'sbom_missing_or_stale': _buildSbomMissingOrStaleScreen,
     'typosquatted_dependency': _buildTyposquattedDependencyScreen,
@@ -583,6 +619,9 @@ class ModuleRouter {
       const SensitiveDataInCrashReportsScreen();
   static Widget _buildSensitiveDataInLogsScreen(BuildContext context) =>
       const SensitiveDataInLogsScreen();
+  static Widget _buildAppGroupNssecurecodingDeserializationScreen(
+    BuildContext context,
+  ) => const AppGroupNssecurecodingDeserializationScreen();
   static Widget _buildAuthStateRollbackRestoreScreen(BuildContext context) =>
       const AuthStateRollbackRestoreScreen();
   static Widget _buildKeyboardCacheAutofillLeakageScreen(
@@ -612,10 +651,17 @@ class ModuleRouter {
       const HardcodedKeysIvsScreen();
   static Widget _buildWeakAlgorithmsScreen(BuildContext context) =>
       const WeakAlgorithmsScreen();
+  static Widget _buildCryptoKeyAccessNotRestrictedScreen(
+    BuildContext context,
+  ) => const CryptoKeyAccessNotRestrictedScreen();
+  static Widget _buildCryptoKeyRotationAbsentScreen(BuildContext context) =>
+      const CryptoKeyRotationAbsentScreen();
   static Widget _buildCustomCryptoImplementationScreen(BuildContext context) =>
       const CustomCryptoImplementationScreen();
   static Widget _buildDeviceSecureLockNotEnforcedScreen(BuildContext context) =>
       const DeviceSecureLockNotEnforcedScreen();
+  static Widget _buildImproperCryptoKeyGenerationScreen(BuildContext context) =>
+      const ImproperCryptoKeyGenerationScreen();
   static Widget _buildImproperMacVerificationScreen(BuildContext context) =>
       const ImproperMacVerificationScreen();
   static Widget _buildInsecureRandomScreen(BuildContext context) =>
@@ -627,6 +673,8 @@ class ModuleRouter {
   ) => const UnauthenticatedEncryptionMalleableCiphertextScreen();
   static Widget _buildWeakKeyDerivationScreen(BuildContext context) =>
       const WeakKeyDerivationScreen();
+  static Widget _buildImproperSignatureGenerationScreen(BuildContext context) =>
+      const ImproperSignatureGenerationScreen();
   static Widget _buildImproperSignatureVerificationScreen(
     BuildContext context,
   ) => const ImproperSignatureVerificationScreen();
@@ -663,6 +711,9 @@ class ModuleRouter {
   static Widget _buildMultiAccountIsolationFailureScreen(
     BuildContext context,
   ) => const MultiAccountIsolationFailureScreen();
+  static Widget _buildNonRepudiationAuditTrailAbsentScreen(
+    BuildContext context,
+  ) => const NonRepudiationAuditTrailAbsentScreen();
   static Widget _buildPasskeyCredentialExfiltrationScreen(
     BuildContext context,
   ) => const PasskeyCredentialExfiltrationScreen();
@@ -686,6 +737,8 @@ class ModuleRouter {
   static Widget _buildCredentialProviderReleaseAuthorizationScreen(
     BuildContext context,
   ) => const CredentialProviderReleaseAuthorizationScreen();
+  static Widget _buildFidoUriSchemeHijackScreen(BuildContext context) =>
+      const FidoUriSchemeHijackScreen();
   static Widget _buildIdentityCredentialPresentationBindingScreen(
     BuildContext context,
   ) => const IdentityCredentialPresentationBindingScreen();
@@ -710,10 +763,15 @@ class ModuleRouter {
       const CleartextTrafficAllowedScreen();
   static Widget _buildAcceptAllTrustManagerScreen(BuildContext context) =>
       const AcceptAllTrustManagerScreen();
+  static Widget _buildCertificateTransparencyNotEnforcedScreen(
+    BuildContext context,
+  ) => const CertificateTransparencyNotEnforcedScreen();
   static Widget _buildInsecureWebviewNetworkingScreen(BuildContext context) =>
       const InsecureWebviewNetworkingScreen();
   static Widget _buildWeakTlsConfigScreen(BuildContext context) =>
       const WeakTlsConfigScreen();
+  static Widget _buildOverbroadTrustAnchorPinningScreen(BuildContext context) =>
+      const OverbroadTrustAnchorPinningScreen();
   static Widget _buildSslPinningBypassScreen(BuildContext context) =>
       const SslPinningBypassScreen();
   static Widget _buildActivityAliasExposureScreen(BuildContext context) =>
@@ -790,6 +848,8 @@ class ModuleRouter {
   ) => const OrderedBroadcastResultInjectionScreen();
   static Widget _buildOverlayPhishingScreen(BuildContext context) =>
       const OverlayPhishingScreen();
+  static Widget _buildParcelBundleTypeMismatchDosScreen(BuildContext context) =>
+      const ParcelBundleTypeMismatchDosScreen();
   static Widget _buildPlatformVersionSecurityFallbackScreen(
     BuildContext context,
   ) => const PlatformVersionSecurityFallbackScreen();
@@ -892,12 +952,21 @@ class ModuleRouter {
       const NoObfuscationScreen();
   static Widget _buildVerboseErrorHandlingScreen(BuildContext context) =>
       const VerboseErrorHandlingScreen();
+  static Widget _buildCompilerSecurityFeaturesNotUsedScreen(
+    BuildContext context,
+  ) => const CompilerSecurityFeaturesNotUsedScreen();
   static Widget _buildVulnerableDependenciesScreen(BuildContext context) =>
       const VulnerableDependenciesScreen();
   static Widget _buildNativeCodeMemoryBugsScreen(BuildContext context) =>
       const NativeCodeMemoryBugsScreen();
+  static Widget _buildResourceObfuscationNotImplementedScreen(
+    BuildContext context,
+  ) => const ResourceObfuscationNotImplementedScreen();
   static Widget _buildAppAttestationAbsentScreen(BuildContext context) =>
       const AppAttestationAbsentScreen();
+  static Widget _buildAppLevelPayloadEncryptionAbsentScreen(
+    BuildContext context,
+  ) => const AppLevelPayloadEncryptionAbsentScreen();
   static Widget _buildDeviceAttestationAbsentScreen(BuildContext context) =>
       const DeviceAttestationAbsentScreen();
   static Widget _buildEmulatorDetectionBypassScreen(BuildContext context) =>
@@ -917,6 +986,9 @@ class ModuleRouter {
   ) => const AntiTamperingIntegrityBypassScreen();
   static Widget _buildFridaDetectionBypassScreen(BuildContext context) =>
       const FridaDetectionBypassScreen();
+  static Widget _buildRuntimeCodeIntegrityNotVerifiedScreen(
+    BuildContext context,
+  ) => const RuntimeCodeIntegrityNotVerifiedScreen();
   static Widget _buildToctouRaceConditionScreen(BuildContext context) =>
       const ToctouRaceConditionScreen();
   static Widget _buildSbomMissingOrStaleScreen(BuildContext context) =>

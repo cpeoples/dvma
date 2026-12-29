@@ -6,6 +6,7 @@ import 'package:dvma/modules/storage/auth_state_rollback_restore/session_rollbac
 import 'package:dvma/modules/storage/sensitive_data_in_crash_reports/crash_reporter.dart';
 import 'package:dvma/modules/auth/multi_account_isolation_failure/account_vault.dart';
 import 'package:dvma/modules/platform/unauthenticated_local_loopback_service/local_service.dart';
+import 'package:dvma/modules/storage/app_group_nssecurecoding_deserialization/app_group_unarchiver.dart';
 
 /// Regression suite for the local-state & backup INTEGRITY / isolation family.
 /// A mobile attacker doesn't always need to READ a secret - if they can alter
@@ -123,6 +124,27 @@ void main() {
 
       final ok = LocalService().handleSafe(LocalService.legitimateRequest);
       expect(ok.served, isTrue);
+    });
+  });
+
+  group('app_group_nssecurecoding_deserialization', () {
+    test('vulnerable instantiates substituted class; secure refuses', () {
+      final reader = AppGroupUnarchiver(expectedClass: 'DVMASettings');
+      const malicious = Archive(declaredClass: 'NSInvocation', payload: 'x');
+      final vuln = reader.decodeVulnerable(malicious);
+      expect(vuln.substituted, isTrue);
+      expect(vuln.instantiatedClass, 'NSInvocation');
+
+      final secure = reader.decodeSecure(malicious);
+      expect(secure.instantiatedClass, isNull);
+      expect(
+        reader
+            .decodeSecure(
+              const Archive(declaredClass: 'DVMASettings', payload: 'y'),
+            )
+            .instantiatedClass,
+        'DVMASettings',
+      );
     });
   });
 }

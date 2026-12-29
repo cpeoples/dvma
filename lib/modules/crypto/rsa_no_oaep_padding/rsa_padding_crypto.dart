@@ -13,8 +13,8 @@ import 'package:pointycastle/export.dart';
 /// recovers the plaintext without the private key. OAEP's randomized,
 /// integrity-checked padding removes both the malleability and the oracle.
 ///
-/// Both paths use one real 2048-bit RSA keypair generated at construction, so
-/// the round-trips and the tamper behavior below are genuine, not simulated.
+/// Both paths use one 2048-bit RSA keypair generated at construction, so
+/// the round-trips and the tamper behavior below run against actual RSA.
 class RsaPaddingCrypto {
   RsaPaddingCrypto._(this._public, this._private);
 
